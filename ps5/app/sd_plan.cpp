@@ -476,7 +476,7 @@ enum V {
     V_LINGBOT_VIDEO, V_QWEN_IMAGE, V_QWEN_IMAGE_LAYERED, V_QWEN_IMAGE_2_1, V_HUNYUAN_VIDEO, V_ANIMA, V_FLUX2,
     V_FLUX2_KLEIN, V_LTXAV, V_MINIMAX_H3, V_HIDREAM_O1, V_Z_IMAGE, V_BOOGU_IMAGE, V_OVIS_IMAGE, V_ERNIE_IMAGE,
     V_LENS, V_MINIT2I, V_LONGCAT, V_PID, V_IDEOGRAM4, V_SEFI_IMAGE, V_KREA2, V_MAGE_FLOW, V_SENSENOVA_U1_5,
-    V_LLADA_IMAGE, V_ESRGAN, V_PIXART, V_MING_IMAGE, V_Z_IMAGE_L2P, V_IRIS, V_FLUX3, V_MOSS_IMAGE, V_COUNT,
+    V_LLADA_IMAGE, V_ESRGAN, V_PIXART, V_MING_IMAGE, V_Z_IMAGE_L2P, V_IRIS, V_FLUX3, V_MOSS_IMAGE, V_IDEOGRAM4_6, V_COUNT,
 };
 
 const char * const kVersionNames[] = {
@@ -487,7 +487,7 @@ const char * const kVersionNames[] = {
     "Qwen Image Layered", "Qwen Image 2.1", "Hunyuan Video", "Anima", "Flux.2", "Flux.2 klein", "LTXAV",
     "MiniMax-H3", "HiDream O1", "Z-Image", "Boogu Image", "Ovis Image", "Ernie Image", "Lens", "MiniT2I",
     "Longcat-Image", "PiD", "Ideogram 4", "SeFi-Image", "Krea2", "Mage Flow", "SenseNova U1.5", "LLaDA-Image",
-    "ESRGAN", "PixArt", "Ming-Image", "Z-Image L2P", "Iris-3B", "Flux.3 Image Klein", "MOSS-Image",
+    "ESRGAN", "PixArt", "Ming-Image", "Z-Image L2P", "Iris-3B", "Flux.3 Image Klein", "MOSS-Image", "Ideogram 4.6",
 };
 static_assert(sizeof(kVersionNames) / sizeof(kVersionNames[0]) == V_COUNT, "version names out of step with V");
 
@@ -584,6 +584,7 @@ Detected detect(const Pool & p) {
 
     // Markers that name a family on their own (get_sd_version returns at the first).
     if (p.dm("net.lq_proj.latent_proj.0.weight")) return done(V_PID);
+    if (p.sub("reference_latent_indicator.weight") && p.sub("ref_latent_proj.weight")) return done(V_IDEOGRAM4_6);
     if (p.sub("embed_image_indicator.weight")) return done(V_IDEOGRAM4);
     if (p.dm("txtfusion.projector.weight") || p.dm("text_fusion.projector.weight")) return done(V_KREA2);
     if (p.dm("nerf_final_layer_conv.")) return done(V_CHROMA_RADIANCE);
