@@ -1,3 +1,16 @@
+# PS5SD plus
+
+> **PS5SD plus** — a community fork of [PS5SD](https://github.com/Darkatek7/PS5SD) that adds
+> **Ideogram 4.6 Dev reference-image editing** to the console app.
+> All credit for PS5SD — the app, patch series, server, web UI and docs — belongs to
+> Darkatek7 and the PS5SD contributors. Upstream: <https://github.com/Darkatek7/PS5SD>.
+> Built on [stable-diffusion.cpp](https://github.com/leejet/stable-diffusion.cpp) (leejet),
+> [PS5_Vulkan](https://github.com/mihawk-99/PS5_Vulkan)/PS5_Mesa (RADV) and
+> [ps5-homebrew-ui](https://github.com/Phononenom/ps5-homebrew-ui); other components keep
+> their authors' credit in the upstream README and LICENSE.
+>
+> Changes in this fork are limited to what Ideogram 4.6 Dev editing needs; the rest is upstream PS5SD at 1.12.1.
+
 # PS5SD
 
 stable-diffusion.cpp on the PS5 GPU — a native title running ggml-vulkan on RADV, with an
