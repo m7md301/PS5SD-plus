@@ -578,7 +578,7 @@ index 5987146..9ea11ee 100644
  
      if (tensor_storage_map.count("model.diffusion_model.perceiver.latent_queries")) {
 diff --git a/src/name_conversion.cpp b/src/name_conversion.cpp
-index 79179f6..d3265b4 100644
+index 79179f6..b305e63 100644
 --- a/src/name_conversion.cpp
 +++ b/src/name_conversion.cpp
 @@ -1800,6 +1800,15 @@ std::string convert_tensor_name(std::string name, SDVersion version) {
@@ -586,7 +586,7 @@ index 79179f6..d3265b4 100644
      }
  
 +    if (version == VERSION_IDEOGRAM4_6) {
-+        static const std::set<std::string> blocks{
++        static const std::unordered_set<std::string> blocks{
 +            "input_proj", "ref_latent_proj", "llm_cond_norm", "llm_cond_proj", "t_embedding", "adaln_proj",
 +            "embed_image_indicator", "reference_latent_indicator", "layers", "final_layer"};
 +        if (blocks.count(name.substr(0, name.find('.')))) {
