@@ -1929,6 +1929,51 @@ extern "C" void sd_activity_preview(const uint8_t * rgb, int w, int h) {
 #endif
 }
 
+// Image URLs in an API request (patches/sdcpp/0095): a ref_images or init_image
+// field that is an http(s) URL rather than base64 is brought here. 32 MiB at
+// most; a failed fetch leaves the request's image as "could not be read".
+extern "C" bool sd_image_url_fetch(const char * url, unsigned char ** out, size_t * out_len) {
+    if (url == nullptr || out == nullptr || out_len == nullptr) {
+        return false;
+    }
+    const std::string address(url);
+    if (address.rfind("http://", 0) != 0 && address.rfind("https://", 0) != 0) {
+        return false;
+    }
+    HttpClient   client;
+    HttpResponse response;
+    std::string  error, final_url;
+    std::vector<unsigned char> bytes;
+    const size_t limit   = 32u << 20;
+    bool         too_big = false;
+    client.set_timeout(20);
+    const bool ok = http_get_following(
+        client, address, [](const Url &) { return HttpHeaders{}; },
+        [](const HttpResponse & res) { return res.status == 200; },
+        [&](const char * data, size_t n) {
+            if (bytes.size() + n > limit) {
+                too_big = true;
+                return false;
+            }
+            bytes.insert(bytes.end(), data, data + n);
+            return true;
+        },
+        response, final_url, error);
+    if (!ok || too_big || bytes.empty()) {
+        std::printf("ps5sd: image URL failed: %s (%s)\n", url,
+                    too_big ? "larger than 32 MiB" : (error.empty() ? "no data" : error.c_str()));
+        return false;
+    }
+    unsigned char * copy = (unsigned char *) std::malloc(bytes.size());
+    if (copy == nullptr) {
+        return false;
+    }
+    std::memcpy(copy, bytes.data(), bytes.size());
+    *out     = copy;
+    *out_len = bytes.size();
+    return true;
+}
+
 // The settings file, read once at the start; a missing or broken file leaves
 // the defaults.
 void load_settings() {

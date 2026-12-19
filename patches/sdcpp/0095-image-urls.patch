@@ -1,0 +1,48 @@
+diff --git a/examples/common/common.cpp b/examples/common/common.cpp
+index 102bf95..5915012 100644
+--- a/examples/common/common.cpp
++++ b/examples/common/common.cpp
+@@ -1925,18 +1925,37 @@ static std::vector<uint8_t> decode_base64_bytes(const std::string& encoded_strin
+     return ret;
+ }
+ 
++// PS5SD: an image in a request may be a URL (http/https) instead of base64. The application
++// (ps5/app/main.cpp) brings the fetcher; this weak definition is used everywhere else.
++extern "C" __attribute__((weak)) bool sd_image_url_fetch(const char* url, unsigned char** out, size_t* out_len) {
++    (void) url;
++    (void) out;
++    (void) out_len;
++    return false;
++}
++
+ bool decode_base64_image(const std::string& encoded_input,
+                          int target_channels,
+                          int expected_width,
+                          int expected_height,
+                          SDImageOwner& out_image) {
+-    std::string encoded = encoded_input;
+-    auto comma_pos      = encoded.find(',');
+-    if (comma_pos != std::string::npos) {
+-        encoded = encoded.substr(comma_pos + 1);
++    std::vector<uint8_t> image_bytes;
++    if (encoded_input.compare(0, 7, "http://") == 0 || encoded_input.compare(0, 8, "https://") == 0) {
++        unsigned char* fetched     = nullptr;
++        size_t         fetched_len = 0;
++        if (!sd_image_url_fetch(encoded_input.c_str(), &fetched, &fetched_len) || fetched == nullptr || fetched_len == 0) {
++            return false;
++        }
++        image_bytes.assign(fetched, fetched + fetched_len);
++        std::free(fetched);
++    } else {
++        std::string encoded = encoded_input;
++        auto comma_pos      = encoded.find(',');
++        if (comma_pos != std::string::npos) {
++            encoded = encoded.substr(comma_pos + 1);
++        }
++        image_bytes = decode_base64_bytes(encoded);
+     }
+-
+-    std::vector<uint8_t> image_bytes = decode_base64_bytes(encoded);
+     if (image_bytes.empty()) {
+         return false;
+     }
