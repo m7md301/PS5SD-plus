@@ -100,3 +100,26 @@
     }, 6000);
   }
 
+  // The phone drops the page's look at the server when it sleeps or switches apps: back on the tab the
+  // page can sit on "offline" until it is reloaded. Look now, when the tab is shown again or the network
+  // returns, and it is online without a reload (so an image that was not kept stays on the stage).
+  function wakePing() {
+    if (st.busy || document.hidden) return;
+    req('GET', '/sdapi/v1/progress', null, function (code, data) {
+      if (code === 0) return;   // health() counts the failures
+      st.offFails = 0;
+      var s = data && data.state;
+      st.others = !!(s && (s.job_count > 0 || s.sampling_steps > 0));
+      setOnline(true);
+      setPill();
+      if (st.model === null && !st.sw) loadInfo();
+    }, 8000);
+  }
+
+  if (document.addEventListener) {
+    document.addEventListener('visibilitychange', function () { if (!document.hidden) wakePing(); });
+    window.addEventListener('focus', wakePing);
+    window.addEventListener('pageshow', wakePing);
+    window.addEventListener('online', wakePing);
+  }
+

@@ -64,3 +64,20 @@
       }
     });
   }
+
+  // Back on the tab (or the network): a stream that died while the phone slept is opened now, not at the
+  // 30 s retry or the next queue watch. The old one is dropped: one that still looks open can hold a queue
+  // from before the sleep.
+  function wakeEvents() {
+    if (document.hidden || !window.EventSource || !st.useJobs) return;
+    if (ev.es) { try { ev.es.close(); } catch (x) {} }
+    ev.es = null;
+    ev.open = false;
+    ev.jobs = null;
+    ev.failedAt = 0;
+    startEvents();
+  }
+  if (document.addEventListener) {
+    document.addEventListener('visibilitychange', function () { if (!document.hidden) wakeEvents(); });
+    window.addEventListener('online', wakeEvents);
+  }
