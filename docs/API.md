@@ -1193,6 +1193,9 @@ layout and the rest stay.
  "width": 1024, "height": 1024, "sample_params": {"sample_steps": 4, "guidance": {"txt_cfg": 1}}}
 ```
 
+- An image may be an `http(s)://` URL instead of base64: the console fetches it (up to 32 MiB, 20 s per
+  request) and reads it as if it were the base64. This works for `ref_images`, `init_image`, `init_images`,
+  `extra_images`, `mask_image` and the other image fields of `/sdcpp/v1/*`, `/sdapi/v1/*` and `/v1/images/*`.
 - No `init_image` and no `strength`: with them it is image to image again.
 - `/sdapi/v1/txt2img` takes the references as `extra_images`.
 - `GET /sdcpp/v1/capabilities` says whether the loaded model takes references: `model.ref_image_preset` is

@@ -9,7 +9,10 @@
 > [ps5-homebrew-ui](https://github.com/Phononenom/ps5-homebrew-ui); other components keep
 > their authors' credit in the upstream README and LICENSE.
 >
-> Changes in this fork are limited to what Ideogram 4.6 Dev editing needs; the rest is upstream PS5SD at 1.12.1.
+> Changes in this fork: Ideogram 4.6 Dev reference-image editing (backport of stable-diffusion.cpp's
+> Ideogram 4.6 support), the PS5SD plus name and icon, the Cosmic Deep Space (dark) and Starlight Nebula
+> (light) web themes, a web UI reconnect fix when the phone sleeps, and `http(s)` URLs accepted wherever
+> the API takes a base64 image. The rest is upstream PS5SD at 1.12.1.
 
 # PS5SD
 
