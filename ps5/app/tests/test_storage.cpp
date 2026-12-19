@@ -356,8 +356,8 @@ void test_settings_and_manifest() {
     check(png_dimensions(png, w, h) && w == 512 && h == 512, "PNG size");
     check(!png_dimensions("not a png at all, really not", w, h) && !png_dimensions("", w, h), "not a PNG");
     const auto m = nlohmann::json::parse(manifest_json("512x512"));
-    check(m["name"] == "PS5SD" && m["short_name"] == "PS5SD" && m["start_url"] == "/" && m["display"] == "standalone" &&
-              m["background_color"] == "#f2f2f7" && m["theme_color"] == "#007aff",
+    check(m["name"] == "PS5SD plus" && m["short_name"] == "PS5SD plus" && m["start_url"] == "/" && m["display"] == "standalone" &&
+              m["background_color"] == "#f6f1ff" && m["theme_color"] == "#6d4cff",
           "manifest fields");
     check(m["icons"].size() == 1 && m["icons"][0]["src"] == "/ps5sd/v1/app/icon.png" &&
               m["icons"][0]["sizes"] == "512x512" && m["icons"][0]["type"] == "image/png",
