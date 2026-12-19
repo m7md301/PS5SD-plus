@@ -117,10 +117,10 @@
     var k = small ? Math.min(1, REF_SIDE / Math.max(box.w, box.h)) : Math.sqrt(w * h / (box.w * box.h));
     var tw = Math.max(1, Math.round(box.w * k)), th = Math.max(1, Math.round(box.h * k));
     if (!small) {
-      // A reference at the output's size is VAE-encoded 8x and patched 2x: Ideogram 4.6 refuses latents
-      // with odd sides, so the canvas sides follow the model's 16-pixel step.
-      tw = Math.max(16, Math.round(tw / 16) * 16);
-      th = Math.max(16, Math.round(th / 16) * 16);
+      // A reference at the output's size is VAE-encoded 16x and then reference-patched 2x: Ideogram 4.6
+      // refuses latents with odd sides, so the canvas sides follow the model's 32-pixel step.
+      tw = Math.max(32, Math.round(tw / 32) * 32);
+      th = Math.max(32, Math.round(th / 32) * 32);
     }
     var c = canvasOf(tw, th);
     c.getContext('2d').drawImage(src, box.x, box.y, box.w, box.h, 0, 0, tw, th);

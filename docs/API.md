@@ -1193,9 +1193,10 @@ layout and the rest stay.
  "width": 1024, "height": 1024, "sample_params": {"sample_steps": 4, "guidance": {"txt_cfg": 1}}}
 ```
 
-- A reference for Ideogram 4.6 must have sides that are multiples of 16 px (its latents are VAE-encoded 8x
-  and patched 2x; an odd latent side is refused with "reference latents require even spatial dimensions").
-  The web UI rounds its second reference to the 16-pixel step; an API caller does the same.
+- A reference for Ideogram 4.6 must have sides that are multiples of 32 px (its latents are VAE-encoded 16x
+  and reference-patched 2x; an even 16-pixel multiple leaves odd patched sides, refused with "reference
+  latents require even spatial dimensions"). The web UI rounds its second reference to the 32-pixel step;
+  an API caller does the same.
 - An image may be an `http(s)://` URL instead of base64: the console fetches it (up to 32 MiB, 20 s per
   request) and reads it as if it were the base64. This works for `ref_images`, `init_image`, `init_images`,
   `extra_images`, `mask_image` and the other image fields of `/sdcpp/v1/*`, `/sdapi/v1/*` and `/v1/images/*`.
