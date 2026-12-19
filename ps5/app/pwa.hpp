@@ -16,8 +16,8 @@
 namespace ps5sd {
 
 // The colours of the web UI's light theme (ps5/webui/src/app.css): --bg and --accent.
-constexpr const char * kManifestBackground = "#f2f2f7";
-constexpr const char * kManifestTheme      = "#007aff";
+constexpr const char * kManifestBackground = "#f6f1ff";
+constexpr const char * kManifestTheme      = "#6d4cff";
 
 // The pixel size from a PNG's IHDR; false when the bytes are not a PNG.
 inline bool png_dimensions(const std::string & png, uint32_t & width, uint32_t & height) {
@@ -43,8 +43,8 @@ inline std::string manifest_json(const std::string & sizes) {
     if (!sizes.empty()) {
         icon["sizes"] = sizes;
     }
-    const nlohmann::json out = { { "name", "PS5SD" },
-                                 { "short_name", "PS5SD" },
+    const nlohmann::json out = { { "name", "PS5SD plus" },
+                                 { "short_name", "PS5SD plus" },
                                  { "start_url", "/" },
                                  { "display", "standalone" },
                                  { "background_color", kManifestBackground },
