@@ -1061,9 +1061,11 @@ The answer is a job, as for any `img_gen`: poll `GET /sdcpp/v1/jobs/<id>` for th
 
 ### Text from the text encoder
 
-Since 1.11.0. The text encoders of Z-Image, FLUX.2 Klein 4B, FLUX.3 Klein and Krea 2 are whole language
-models (Qwen3 4B, Qwen3-VL 4B). `POST /sdcpp/v1/txt_gen` lets the one that is loaded write text, so it needs
-no model of its own and no more memory for weights. The web UI's **Enhance** uses it.
+Since 1.11.0. The text encoders of Z-Image, FLUX.2 Klein 4B, FLUX.3 Klein, Krea 2 and Ideogram 4.6 are
+whole language models (Qwen3 4B, Qwen3-VL 4B, Qwen3-VL 8B). `POST /sdcpp/v1/txt_gen` lets the one that is
+loaded write text, so it needs no model of its own. A model with an output head of its own (Ideogram 4.6's
+Qwen3-VL 8B) keeps that head loaded too; the models whose head is tied to the token embedding need no more
+weights than an image run. The web UI's **Enhance** uses it.
 
 ```sh
 curl http://<console>:7860/sdcpp/v1/txt_gen -H 'Content-Type: application/json' -d '{
@@ -1083,9 +1085,9 @@ curl http://<console>:7860/sdcpp/v1/txt_gen -H 'Content-Type: application/json' 
   ended its answer) or `length` (`max_tokens` reached). While it runs, `progress` counts the tokens. A cancel
   stops it before the next token.
 - `400` `invalid_request` for a bad body. `422` `llm_unavailable` when the loaded model cannot write text; the
-  message says why (SDXL has CLIP, not a language model; Qwen3 8B and Qwen3.5 9B have an output head that the
-  text encoder's file leaves out or that PS5SD does not load; Anima's Qwen3 0.6B Base is a base model, which
-  continues text and answers no chat). `503` `standby` when no model is loaded.
+  message says why (SDXL has CLIP, not a language model; a Qwen3 8B file that leaves its output head out, or
+  Qwen3.5 9B, whose head and tokenizer are its own; Anima's Qwen3 0.6B Base is a base model, which continues
+  text and answers no chat). `503` `standby` when no model is loaded.
 - The messages and `max_tokens` together may be at most 2048 tokens. A job with more fails with
   `invalid_request`.
 - `GET /sdcpp/v1/capabilities` has `"text_generation": {"available", "llm": {"arch", "name", "size",

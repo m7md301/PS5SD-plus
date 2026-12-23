@@ -645,6 +645,7 @@ on the test console). The text is a job in the queue: it waits while an image is
 |---|---|---|
 | Z-Image Turbo, FLUX.2 Klein 4B | Qwen3 4B | yes |
 | FLUX.3 Klein, Krea 2 | Qwen3-VL 4B | yes |
+| Ideogram 4.6 | Qwen3-VL 8B | yes: its own output head (output.weight) is loaded and used |
 | FLUX.2 Klein 9B | Qwen3 8B | no: its file has an output head of its own, which PS5SD cannot write with yet |
 | MOSS-Image | Qwen3.5 9B | no: an output head and a tokenizer of its own |
 | Anima | Qwen3 0.6B Base | no: a base model, which continues text and answers no chat |
