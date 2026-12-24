@@ -1079,6 +1079,14 @@ curl http://<console>:7860/sdcpp/v1/txt_gen -H 'Content-Type: application/json' 
 
 - `messages`: the chat, each `{"role", "content"}` with the role `system`, `user` or `assistant`; at least one
   `user` message, at most 8000 characters together.
+- `image`: optional (since 1.15.0); one picture for the encoder to look at, as base64, a `data:` URL or an
+  `http(s)` URL, PNG or JPEG. It goes at the start of the first `user` message. Needs a Qwen3-VL text encoder
+  started with its vision weights (`--llm_vision mmproj-....gguf`): Ideogram 4.6's Qwen3-VL 8B preset carries
+  them as its third file. Without vision weights the job fails at once with `422 llm_unavailable` saying so.
+  The picture is scaled to about 512x512 in all, sides multiples of 32 for Qwen3-VL 8B (patch 16, merge 2), and
+  its tokens count in `prompt_tokens`: a 320x320 picture adds 100. On the console a 319x320 picture with
+  "Describe this image in one sentence." and `max_tokens` 32: `prompt_tokens` 117 (18 text + 99 image), 32
+  tokens in 29.9 s ([CONSOLE.md](CONSOLE.md#image-to-text-2026-12-24)).
 - `max_tokens`: 1 to 512 (200). `temperature`: 0 to 2 (0.7); 0 always takes the most likely token. `top_p`:
   above 0, at most 1 (0.8). `seed`: -1 (a new one each run).
 - The answer is `202` with a job of the kind `txt_gen`, in the queue of the images: it waits behind a running

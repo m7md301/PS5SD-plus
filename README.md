@@ -13,7 +13,7 @@
 > Ideogram 4.6 support), the PS5SD plus name and star app icon (the ringed planet stays the web UI logo), the Cosmic Deep Space (dark) and Starlight Nebula
 > (light) web themes, a web UI reconnect fix when the phone sleeps, `Enhance` (and `/sdcpp/v1/txt_gen`) on
 > Ideogram 4.6's Qwen3-VL 8B and MOSS-Image's Qwen3.5 9B text encoders (their own `output.weight` heads, and
-> Qwen3.5's `tokenizer.json`), a KV cache for text generation (Qwen3 and Qwen3-VL: the prompt is computed once, then one token a step), and `http(s)` URLs accepted wherever the API takes a base64 image. The rest is upstream PS5SD at 1.12.1.
+> Qwen3.5's `tokenizer.json`), a KV cache for text generation (Qwen3 and Qwen3-VL: the prompt is computed once, then one token a step), image to text (a Qwen3-VL encoder started with `--llm_vision` reads a picture given as `image` to `/sdcpp/v1/txt_gen`; the vision tower's names, weights and mrope are wired for Ideogram 4.6), the TV showing a text job as Generating with its prompt and tokens, and `http(s)` URLs accepted wherever the API takes a base64 image. The rest is upstream PS5SD at 1.12.1.
 
 # PS5SD
 

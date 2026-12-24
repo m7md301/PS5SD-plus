@@ -2090,3 +2090,25 @@ after that the writing stage itself was 1.1 s for 25 tokens and 1.3 s for 32 (ab
 second). The text matched the uncached build: "Say hi." → "Hello!", and the 25-token sentence was the
 same as before with the same settings. Qwen3.5 (MOSS-Image) has no cache yet and runs the whole chat for
 each token, as before.
+
+## Image to text (2026-12-24)
+
+A 1.15.0 build on FW 13.60, the **Ideogram 4.6 vision test** preset (`ideogram_4.6-Q4_K_M.gguf`,
+`Qwen3-VL-8B-Instruct-IQ4_XS.gguf`, `mmproj-Qwen3VL-8B-Instruct-Q8_0.gguf`, `flux2-vae.safetensors`) via
+`--llm_vision`. One 319x320 JPEG sent as `image` with the text request
+`{"messages":[{"role":"user","content":"Describe this image in one sentence."}],"max_tokens":32,"temperature":0}`:
+
+| Prompt | Image tokens | `prompt_tokens` | New tokens | Time | Text |
+|---|---|---|---|---|---|
+| "Describe this image in one sentence." | 99 | 117 | 32 | 29.9 s | " Conductive circuit lines glow with neon blue and purple hues, converging around a radiant, multi-pointed starburst that pulses with digital energy against a dark background" |
+
+The picture becomes 320x320 (sides multiples of 32, about 512x512 in all): grid 20x20 at patch 16, 10x10 tokens
+after the 2x2 merge, so 100 tokens replace the `<|image_pad|>` token and the mrope positions of the text after it
+continue past the grid. The vision tower is the mmproj's: 352 tensors with llama.cpp names (`v.blk.*` — fused
+`attn_qkv`, `v.position_embd.weight` [1152, 2304], `v.patch_embd.weight/.1` [16, 16, 3, 1152],
+`v.deepstack.{8,16,24}.*`, `v.post_ln`, `v.patch_embd.bias`) mapped by `convert_qwen3_vl_vision_name` to the
+Qwen3-VL blocks (27 blocks, hidden 1152, 16 heads, head_dim 72, FFN 4304, deepstack indexes 8/16/24). Until this
+build Ideogram 4.6 ignored the vision weights (`text_encoders.llm.visual.` in the ignore list) and its mmproj
+names went through the Qwen2.5-VL map, which left the pos_embed (and the rest of the tower) unloaded; with
+`--llm_vision` the weights now load and the 117-token prompt runs through the KV cache at 32 tokens in 29.9 s
+(0.985 s a step, the step log 32/32).
