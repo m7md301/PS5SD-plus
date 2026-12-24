@@ -2100,7 +2100,7 @@ A 1.15.0 build on FW 13.60, the **Ideogram 4.6 vision test** preset (`ideogram_4
 
 | Prompt | Image tokens | `prompt_tokens` | New tokens | Time | Text |
 |---|---|---|---|---|---|
-| "Describe this image in one sentence." | 99 | 117 | 32 | 29.9 s | " Conductive circuit lines glow with neon blue and purple hues, converging around a radiant, multi-pointed starburst that pulses with digital energy against a dark background" |
+| "Describe this image in one sentence." | 100 | 117 | 32 | 4.8 s (1.7 s again) | " Conductive circuit lines glow with neon blue and purple hues, converging around a radiant, multi-pointed starburst that pulses with digital energy against a dark background" |
 
 The picture becomes 320x320 (sides multiples of 32, about 512x512 in all): grid 20x20 at patch 16, 10x10 tokens
 after the 2x2 merge, so 100 tokens replace the `<|image_pad|>` token and the mrope positions of the text after it
@@ -2110,5 +2110,5 @@ continue past the grid. The vision tower is the mmproj's: 352 tensors with llama
 Qwen3-VL blocks (27 blocks, hidden 1152, 16 heads, head_dim 72, FFN 4304, deepstack indexes 8/16/24). Until this
 build Ideogram 4.6 ignored the vision weights (`text_encoders.llm.visual.` in the ignore list) and its mmproj
 names went through the Qwen2.5-VL map, which left the pos_embed (and the rest of the tower) unloaded; with
-`--llm_vision` the weights now load and the 117-token prompt runs through the KV cache at 32 tokens in 29.9 s
-(0.985 s a step, the step log 32/32).
+`--llm_vision` the weights now load and the 117-token prompt runs through the KV cache: 32 tokens in 4.8 s for
+the first request after the load and 1.7 s for the next (about 0.05 s a token).

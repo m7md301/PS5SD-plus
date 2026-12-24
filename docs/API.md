@@ -1085,8 +1085,9 @@ curl http://<console>:7860/sdcpp/v1/txt_gen -H 'Content-Type: application/json' 
   them as its third file. Without vision weights the job fails at once with `422 llm_unavailable` saying so.
   The picture is scaled to about 512x512 in all, sides multiples of 32 for Qwen3-VL 8B (patch 16, merge 2), and
   its tokens count in `prompt_tokens`: a 320x320 picture adds 100. On the console a 319x320 picture with
-  "Describe this image in one sentence." and `max_tokens` 32: `prompt_tokens` 117 (18 text + 99 image), 32
-  tokens in 29.9 s ([CONSOLE.md](CONSOLE.md#image-to-text-2026-12-24)).
+  "Describe this image in one sentence." and `max_tokens` 32: `prompt_tokens` 117 (17 text + 100 image), 32
+  tokens in 4.8 s for the first request after the load and 1.7 s for the next
+  ([CONSOLE.md](CONSOLE.md#image-to-text-2026-12-24)).
 - `max_tokens`: 1 to 512 (200). `temperature`: 0 to 2 (0.7); 0 always takes the most likely token. `top_p`:
   above 0, at most 1 (0.8). `seed`: -1 (a new one each run).
 - The answer is `202` with a job of the kind `txt_gen`, in the queue of the images: it waits behind a running
