@@ -644,6 +644,12 @@ void on_ggml_abort(const char * message) {
         std::printf("ps5sd: ggml ran out of memory (%s); the run fails, PS5SD stays\n", message);
         throw std::bad_alloc();
     }
+    // PS5SD: any other assertion ends the title in abort(); leave its message in
+    // app.log first, so the reason is not lost (it used to vanish).
+    if (message != nullptr) {
+        std::printf("ps5sd: ggml assertion: %s\n", message);
+        std::fflush(stdout);
+    }
 }
 
 [[noreturn]] void on_terminate() {
