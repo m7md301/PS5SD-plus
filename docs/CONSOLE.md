@@ -2057,7 +2057,7 @@ the LoRAs in two versions, A and B, with the same size and other bytes. It was r
 
 ## MOSS-Image Enhance (2026-12-24)
 
-A 1.12.1 plus.7 build (1d0a929) on FW 13.60, the **MOSS-Image 4-step (Q4_0)** preset with Qwen3.5 9B Q4_K_M
+A 1.13.0 build (1d0a929) on FW 13.60, the **MOSS-Image 4-step (Q4_0)** preset with Qwen3.5 9B Q4_K_M
 and its `qwen3.5-tokenizer.json`. The text encoder's own output head (`output.weight`, 4096 × 248320,
 Q6_K) is loaded with the rest of the text model, and its external tokenizer is read through `HFTokenizer`.
 

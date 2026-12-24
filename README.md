@@ -10,7 +10,7 @@
 > their authors' credit in the upstream README and LICENSE.
 >
 > Changes in this fork: Ideogram 4.6 Dev reference-image editing (backport of stable-diffusion.cpp's
-> Ideogram 4.6 support), the PS5SD plus name and icon, the Cosmic Deep Space (dark) and Starlight Nebula
+> Ideogram 4.6 support), the PS5SD plus name and star app icon (the ringed planet stays the web UI logo), the Cosmic Deep Space (dark) and Starlight Nebula
 > (light) web themes, a web UI reconnect fix when the phone sleeps, `Enhance` (and `/sdcpp/v1/txt_gen`) on
 > Ideogram 4.6's Qwen3-VL 8B and MOSS-Image's Qwen3.5 9B text encoders (their own `output.weight` heads, and
 > Qwen3.5's `tokenizer.json`), and `http(s)` URLs accepted wherever the API takes a base64 image. The rest is upstream PS5SD at 1.12.1.
@@ -20,7 +20,7 @@
 stable-diffusion.cpp on the PS5 GPU — a native title running ggml-vulkan on RADV, with an
 OpenAI/A1111-compatible image API, a browser UI and a TV dashboard.
 
-> **Status: 1.12.1.** The title runs the server, the web UI, the model downloader and the TV dashboard
+> **Status: 1.13.0.** The title runs the server, the web UI, the model downloader and the TV dashboard
 > on the console. 0.2.0 added LoRAs; 0.3.0 several images per run, your own size buttons, a done sound
 > and a switch that keeps images and prompts off the TV; 0.3.1 an API key (for access from outside your
 > network) and a Presets tab; 0.4.0 the hires fix and an Upscale button. 0.5.0 adds image to image and

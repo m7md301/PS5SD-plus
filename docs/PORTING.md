@@ -428,20 +428,14 @@ instead of trapping, so `main.cpp` reports an out-of-memory load or generation a
   `smoke_downloader.cpp`, the downloader against the real Hugging Face and Civitai from the PC
   (needs the network and a host mbedTLS; not run by ctest).
 
-The icon (`ps5/app/sce_sys/icon0.png`) was made by PS5SD itself, on the console: FLUX.3 Image Klein
-Q4_K (preset `flux3-klein-q4`), 1024x1024, 16 steps, CFG 1, euler, seed 5050, with the prompt "a
-four-pointed sparkle star made of liquid iridescent glass in blue, violet and pink, with two small
-sparkles beside it, square app icon, one bold symbol centered with generous margin, dark background
-with a soft deep blue to violet gradient glow, glossy 3D, soft studio lighting, clean minimal design,
-modern game console homebrew store icon, high quality render, no text". FLUX drew it as a rounded
-tile with a rim, but the home screen rounds the tiles itself and wants the picture to fill the
-square; with its own corners the icon looked like a tile in a tile. So 64 px of 1024 are cut from
-each edge, inside FLUX's rounded corners. The rest is scaled to 512x512 and saved as RGBA, as
-Prospero Themes' icon is. The home screen does not draw icon0.png: it draws `sce_sys/icon0.dds`,
-the same picture as a 512x512 BC7 texture with one mip and a DX10 header. That file is committed;
-after a new icon0.png, make it again on Windows with
-`texconv -f BC7_UNORM -m 1 -y -o ps5/app/sce_sys ps5/app/sce_sys/icon0.png`. build-app.sh stops if it is
-older than the PNG. Without it the tile showed no icon at all. The home screen reads both from
+PS5SD plus: the app icon (`ps5/app/sce_sys/icon0.png`) is the fork's star artwork (a 1078x1081 JPEG),
+centre-cropped to a square, scaled to 512x512 and saved as RGB PNG; the ringed planet is the web UI
+logo. (Upstream PS5SD drew its own star with FLUX.3 Image Klein Q4_K on the console, seed 5050, and cut
+64 px from each edge inside FLUX's rounded tile.) The home screen does not draw icon0.png: it draws
+`sce_sys/icon0.dds`, the same picture as a 512x512 BC7 texture with one mip and a DX10 header. That file
+is committed; after a new icon0.png, make it again with `texconv -f BC7_UNORM -m 1 -y -o ps5/app/sce_sys
+ps5/app/sce_sys/icon0.png` on Windows (or encode BC7 with bc7enc and reuse the old DX10 header).
+build-app.sh stops if it is older than the PNG. Without it the tile showed no icon at all. The home screen reads both from
 `/user/appmeta/PPSA99576`, which `scripts/ps5sd-app.sh deploy` (or `appmeta`) keeps in step.
 
 The home screen background (`sce_sys/source/background.png`) was made on the console too, for 1.0: FLUX.2
