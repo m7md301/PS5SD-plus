@@ -1,0 +1,226 @@
+diff --git a/src/core/ggml_runner.h b/src/core/ggml_runner.h
+--- a/src/core/ggml_runner.h
++++ b/src/core/ggml_runner.h
+@@ -88,6 +88,12 @@
+     std::function<void(const std::string&, ggml_tensor*)> cache_tensor;
+     std::function<void(ggml_tensor*, const void*)> set_backend_tensor_data;
+     std::map<std::pair<ggml_tensor*, int>, ggml_tensor*> int8_convrot_cache;
++    // PS5SD: text generation's KV cache. When a prefix is set, Attention::forward
++    // loads and saves its layer's K and V through load_cache_tensor /
++    // persist_cache_tensor as "<prefix>.<layer>.k/.v"; llm_kv_cache_layer is set
++    // for each layer by TextModel::forward_embeds.
++    const char* llm_kv_cache_prefix = nullptr;
++    int         llm_kv_cache_layer  = -1;
+ 
+     void capture_tensor(const std::string& name, ggml_tensor* tensor) {
+         if (debug_tensors == nullptr || tensor == nullptr) {
+diff --git a/src/model/te/llm.hpp b/src/model/te/llm.hpp
+--- a/src/model/te/llm.hpp
++++ b/src/model/te/llm.hpp
+@@ -1843,6 +1843,24 @@
+                 k               = ggml_rope_multi(ctx->ggml_ctx, k, input_pos, nullptr, head_dim, sections, GGML_ROPE_TYPE_MROPE, 128000, 1000000.f, 1.f, 0.f, 1.f, 32.f, 1.f);
+             }
+ 
++            // PS5SD: the KV cache of text generation. The K and V of the tokens
++            // computed so far stay in the runner's cache; a new chunk joins them
++            // before the attention sees them.
++            if (ctx->llm_kv_cache_prefix != nullptr && ctx->llm_kv_cache_layer >= 0) {
++                const std::string cache_name = std::string(ctx->llm_kv_cache_prefix) + "." +
++                                               std::to_string(ctx->llm_kv_cache_layer);
++                ggml_tensor* past_k = ctx->load_cache_tensor(cache_name + ".k");
++                ggml_tensor* past_v = ctx->load_cache_tensor(cache_name + ".v");
++                if (past_k != nullptr && past_v != nullptr) {
++                    k = ggml_concat(ctx->ggml_ctx, past_k, k, 2);
++                    v = ggml_concat(ctx->ggml_ctx, past_v, v, 2);
++                }
++                k = ggml_cont(ctx->ggml_ctx, k);
++                v = ggml_cont(ctx->ggml_ctx, v);
++                ctx->persist_cache_tensor(cache_name + ".k", k);
++                ctx->persist_cache_tensor(cache_name + ".v", v);
++            }
++
+             if (unscaled_attention) {
+                 // Gemma 4 attends with scaling=1.0; undo the helper's own 1/sqrt(head_dim).
+                 q = ggml_ext_scale(ctx, q, std::sqrt(static_cast<float>(head_dim)));
+@@ -2070,6 +2088,7 @@
+             for (int i = 0; i < num_layers; i++) {
+                 auto block = std::dynamic_pointer_cast<TransformerBlock>(blocks["layers." + std::to_string(i)]);
+ 
++                ctx->llm_kv_cache_layer = i;  // PS5SD: this layer's KV cache
+                 x = block->forward(ctx, x, input_pos, attention_mask, sliding_attention_mask, image_mask, rope_cos, rope_sin);
+                 if (i < static_cast<int>(deepstack_image_embeds.size())) {
+                     x = add_deepstack_image_embeds(ctx, x, deepstack_image_embeds[static_cast<size_t>(i)]);
+@@ -2087,6 +2106,8 @@
+                 }
+             }
+ 
++            ctx->llm_kv_cache_layer = -1;
++
+             auto normed_x = norm == nullptr ? x : norm->forward(ctx, x);
+             if (return_all_hidden_states) {
+                 intermediate_outputs.push_back(normed_x);
+@@ -2236,6 +2257,7 @@
+         ggml_tensor* tied_output_head_ = nullptr;  // PS5SD: tied_output_head()
+         ggml_tensor* own_output_head_  = nullptr;  // PS5SD: own_output_head()
+         bool own_output_head_checked_  = false;
++        std::string kv_cache_prefix_;  // PS5SD: KV cache prefix of text generation, "" when off
+ 
+         static ggml_tensor* process_image_common(GGMLRunnerContext* runner_ctx,
+                                                  ggml_tensor* image,
+@@ -2644,6 +2666,7 @@
+             }
+ 
+             auto runner_ctx = get_context();
++            runner_ctx.llm_kv_cache_prefix = kv_cache_prefix_.empty() ? nullptr : kv_cache_prefix_.c_str();
+ 
+             ggml_tensor* hidden_states = forward(&runner_ctx,
+                                                  input_ids,
+@@ -2726,6 +2749,74 @@
+         // length build one graph and reuse one compute buffer. The runner stays
+         // started between calls (the caller ends it); empty on failure,
+         // last_compute_status() says why.
++        // PS5SD: a KV cache for text generation (src/llm_generate.cpp). Without
++        // one every token runs the whole sequence again; with it the K and V of
++        // the earlier positions stay in the runner's cache (RunnerCache), one
++        // pair of tensors per layer, and a new chunk only computes its own.
++        void kv_cache_begin(const char* prefix = "llm.kv") {
++            kv_cache_prefix_ = prefix != nullptr ? prefix : "llm.kv";
++            free_cache_ctx_and_buffer();
++        }
++
++        void kv_cache_end() {
++            kv_cache_prefix_.clear();
++            free_cache_ctx_and_buffer();
++        }
++
++        // The logits of the chunk's last token, with the KV cache of the tokens
++        // before it. start_pos is the chunk's first absolute position. A chunk of
++        // one token (the usual step) runs that token alone: it attends to every
++        // key in the cache and its position is its place in the whole sequence.
++        sd::Tensor<float> compute_logits_cached(const int n_threads,
++                                                const sd::Tensor<int32_t>& input_ids,
++                                                int start_pos) {
++            ggml_tensor* head = own_output_head();
++            if (head == nullptr) {
++                head = tied_output_head();
++            }
++            const int64_t n_tokens = input_ids.numel();
++            if (head == nullptr || n_tokens <= 0 || start_pos < 0) {
++                return {};
++            }
++            std::vector<int32_t> pos_vec;
++            if (config.arch == LLMArch::QWEN3_VL) {
++                // Text-only positions of mrope: the three axes share the position,
++                // the fourth stays 0 (as build_graph fills them without images).
++                pos_vec.resize(static_cast<size_t>(n_tokens) * 4);
++                for (int64_t i = 0; i < n_tokens; ++i) {
++                    const int32_t p            = static_cast<int32_t>(start_pos) + static_cast<int32_t>(i);
++                    pos_vec[i]                 = p;
++                    pos_vec[n_tokens + i]      = p;
++                    pos_vec[2 * n_tokens + i]  = p;
++                    pos_vec[3 * n_tokens + i]  = 0;
++                }
++            } else {
++                pos_vec.resize(static_cast<size_t>(n_tokens));
++                for (int64_t i = 0; i < n_tokens; ++i) {
++                    pos_vec[i] = static_cast<int32_t>(start_pos) + static_cast<int32_t>(i);
++                }
++            }
++            const sd::Tensor<int32_t> position_ids = sd::Tensor<int32_t>::from_vector(pos_vec);
++            sd::Tensor<float> attention_mask;
++            if (n_tokens == 1) {
++                // The cache holds every earlier key: the new token sees all of them.
++                attention_mask = sd::Tensor<float>::zeros({ static_cast<int64_t>(start_pos) + 1, 1 });
++            }
++            int32_t index  = static_cast<int32_t>(n_tokens - 1);
++            auto get_graph = [&]() -> ggml_cgraph* {
++                ggml_cgraph* gf = build_graph(input_ids, attention_mask, {}, {}, {}, {}, false, position_ids);
++                ggml_tensor* h  = ggml_graph_node(gf, -1);  // [hidden_size, n_tokens, 1]
++                h               = ggml_reshape_2d(compute_ctx, h, h->ne[0], h->ne[1] * h->ne[2]);
++                ggml_tensor* at = ggml_new_tensor_1d(compute_ctx, GGML_TYPE_I32, 1);
++                set_backend_tensor_data(at, &index);
++                h                   = ggml_get_rows(compute_ctx, h, at);  // [hidden_size, 1]
++                ggml_tensor* logits = ggml_mul_mat(compute_ctx, head, h);  // [vocab_size, 1]
++                ggml_build_forward_expand(gf, logits);
++                return gf;
++            };
++            return take_or_empty(GGMLRunner::compute(get_graph, n_threads, false));
++        }
++
+         sd::Tensor<float> compute_logits(const int n_threads,
+                                          const sd::Tensor<int32_t>& input_ids,
+                                          int position) {
+diff --git a/src/llm_generate.cpp b/src/llm_generate.cpp
+--- a/src/llm_generate.cpp
++++ b/src/llm_generate.cpp
+@@ -441,6 +441,14 @@
+                 sd->reset_cancel_flag();
+                 LOG_INFO("llm text: %s, %d prompt tokens, at most %d new, input %s %d", info.name, result->prompt_tokens,
+                          max_tokens, fixed > 0 ? "fixed at" : "growing from", fixed > 0 ? fixed : result->prompt_tokens);
++                // PS5SD: a KV cache (patches 0098) keeps the K and V of the tokens seen so
++                // far, so the prompt runs once and a step then computes one token. Qwen3.5's
++                // hybrid layers have no cache yet and still run the whole sequence each step.
++                const bool use_kv_cache = target.llm->config.arch == LLM::LLMArch::QWEN3 ||
++                                          target.llm->config.arch == LLM::LLMArch::QWEN3_VL;
++                if (use_kv_cache) {
++                    target.llm->kv_cache_begin();
++                }
+ 
+                 std::vector<int32_t> sequence(prompt_ids.begin(), prompt_ids.end());
+                 size_t sent        = 0;  // bytes of text the callback has had
+@@ -460,18 +468,33 @@
+                         status = SD_LLM_CANCELLED;
+                         break;
+                     }
+-                    // Without a KV cache every step runs the whole sequence. A KV cache
+-                    // would keep K and V of the tokens seen so far and run only the
+-                    // newest one here: this is the one place that changes for it.
+-                    std::vector<int32_t> input = sequence;
+-                    if (fixed > 0) {
+-                        // After the last real token: the causal mask hides it from that token.
+-                        input.resize(static_cast<size_t>(fixed), target.end_of_text);
+-                    }
+-                    result->input_length       = static_cast<int>(input.size());
+-                    const sd::Tensor<float> lg = target.llm->compute_logits(sd->n_threads,
+-                                                                            sd::Tensor<int32_t>::from_vector(input),
+-                                                                            static_cast<int>(sequence.size()) - 1);
++                    sd::Tensor<float> lg;
++                    if (use_kv_cache) {
++                        // The prompt runs once; after that a step computes only the token
++                        // that the last step sampled, with the K/V cache of the ones before.
++                        std::vector<int32_t> input;
++                        int start_pos = 0;
++                        if (n == 0) {
++                            input.assign(prompt_ids.begin(), prompt_ids.end());
++                        } else {
++                            input.push_back(sequence.back());
++                            start_pos = static_cast<int>(sequence.size()) - 1;
++                        }
++                        result->input_length = static_cast<int>(input.size());
++                        lg = target.llm->compute_logits_cached(sd->n_threads,
++                                                               sd::Tensor<int32_t>::from_vector(input),
++                                                               start_pos);
++                    } else {
++                        std::vector<int32_t> input = sequence;
++                        if (fixed > 0) {
++                            // After the last real token: the causal mask hides it from that token.
++                            input.resize(static_cast<size_t>(fixed), target.end_of_text);
++                        }
++                        result->input_length = static_cast<int>(input.size());
++                        lg = target.llm->compute_logits(sd->n_threads,
++                                                        sd::Tensor<int32_t>::from_vector(input),
++                                                        static_cast<int>(sequence.size()) - 1);
++                    }
+                     if (lg.empty()) {
+                         if (target.llm->last_compute_status() == GGML_STATUS_ALLOC_FAILED) {
+                             fail(result, SD_LLM_OUT_OF_MEMORY, "not enough memory for the text model's compute buffer");
+@@ -503,6 +526,9 @@
+                         break;
+                     }
+                 }
++                if (use_kv_cache) {
++                    target.llm->kv_cache_end();
++                }
+                 if (status == SD_LLM_OK) {
+                     send(text.size());
+                 } else {
