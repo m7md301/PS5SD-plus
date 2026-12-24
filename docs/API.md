@@ -1100,7 +1100,8 @@ curl http://<console>:7860/sdcpp/v1/txt_gen -H 'Content-Type: application/json' 
   `max_tokens` together stay under 256 tokens. The whole chat is computed again for each token, so a long one
   is slower: 1.7 tokens a second at 576 tokens, 0.9 at 1088, 0.5 at 2048
   ([CONSOLE.md](CONSOLE.md#text-from-the-text-encoder-and-enhance-2026-11-30)). So keep `max_tokens` near
-  what the answer needs.
+  what the answer needs. MOSS-Image's Qwen3.5 9B (Q4_K_M) wrote 32 tokens in 11.3 s at 39 prompt tokens,
+  about 3 tokens a second; its output head (Q6_K) stays loaded with the rest of the text encoder.
 
 ## Hires fix and upscaling
 

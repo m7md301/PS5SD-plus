@@ -112,16 +112,7 @@ diff --git a/src/llm_generate.cpp b/src/llm_generate.cpp
                      if (!size.empty()) {
                          name += " " + size;
                      }
-@@ -393,6 +413,8 @@
-                     return info.status;
-                 }
- 
-+                LOG_INFO("llm text: %s (%s %s), head %s, tokenizer %s", info.name, info.arch, info.size,
-+                         target.tokenizer != nullptr ? "bpe" : "hf", target.hf_tokenizer != nullptr ? "hf" : "bpe");
-                 std::vector<std::pair<std::string, std::string>> messages;
-                 for (int i = 0; i < p.message_count; ++i) {
-                     messages.emplace_back(p.messages[i].role, p.messages[i].content);
-@@ -400,11 +422,16 @@
+@@ -400,7 +420,10 @@
                  const std::string prompt = chat_prompt(messages, info.think_block);
                  std::vector<int> prompt_ids;
                  std::string error;
@@ -133,30 +124,7 @@ diff --git a/src/llm_generate.cpp b/src/llm_generate.cpp
                      fail(result, SD_LLM_INVALID_ARGUMENT, "the messages cannot be tokenized" + (error.empty() ? "" : ": " + error));
                      return result->status;
                  }
-                 result->prompt_tokens = static_cast<int>(prompt_ids.size());
-+                LOG_INFO("llm text: prompt %d tokens, valid %d, im_start %d im_end %d eot %d", result->prompt_tokens,
-+                         target.valid_tokens, target.im_start, target.im_end, target.end_of_text);
-                 const int max_tokens  = p.max_tokens;
-                 const int fixed       = p.grow_input ? 0 : fixed_input_length(result->prompt_tokens, max_tokens);
-                 if (result->prompt_tokens + max_tokens > k_max_input_length || fixed > k_max_input_length) {
-@@ -446,6 +473,7 @@
-                         input.resize(static_cast<size_t>(fixed), target.end_of_text);
-                     }
-                     result->input_length       = static_cast<int>(input.size());
-+                    LOG_INFO("llm text: step %d, input %d", n, result->input_length);
-                     const sd::Tensor<float> lg = target.llm->compute_logits(sd->n_threads,
-                                                                             sd::Tensor<int32_t>::from_vector(input),
-                                                                             static_cast<int>(sequence.size()) - 1);
-@@ -461,14 +489,20 @@
-                         status = result->status;
-                         break;
-                     }
-+                    LOG_INFO("llm text: logits %d", static_cast<int>(lg.numel()));
-                     const int next = sample_token(lg.values(), target.valid_tokens, p.temperature, p.top_p, rng);
-+                    LOG_INFO("llm text: token %d", next);
-                     if (next == target.im_end || next == target.end_of_text) {
-                         result->finish_reason = "stop";
-                         break;
+@@ -468,7 +491,11 @@
                      }
                      sequence.push_back(next);
                      result->tokens = n + 1;

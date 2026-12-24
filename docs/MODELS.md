@@ -288,7 +288,9 @@ picture well. The catalog has it twice, under **Get more**:
 Both use Qwen3.5 9B as the text encoder, its tokenizer (`--tokenizer`, a `.json` in
 `/data/PS5SD/models/tokenizers`) and the FLUX.2 VAE, which FLUX.2 Klein from the catalog has too. Each is
 9.4 GB, of which the two share 6 GB. Sizes are multiples of 16. MOSS-Image LoRAs (on Civitai as base model
-"MOSS Image") work with both.
+"MOSS Image") work with both. **Enhance** works with it too: Qwen3.5 9B writes with its own output head
+(`output.weight`) and the `tokenizer.json` above; 32 tags took about 11 s at 39 prompt tokens
+([CONSOLE.md](CONSOLE.md#moss-image-enhance-2026-12-24)).
 
 ### Anima
 
