@@ -1,0 +1,43 @@
+diff --git a/examples/server/async_jobs.cpp b/examples/server/async_jobs.cpp
+--- a/examples/server/async_jobs.cpp
++++ b/examples/server/async_jobs.cpp
+@@ -666,6 +666,8 @@
+     }
+     const double secs = std::chrono::duration<double>(std::chrono::steady_clock::now() - p.started).count();
+     sd_events_progress(static_cast<int>(done), p.job->txt_gen.max_tokens, done > 0 ? static_cast<float>(secs / done) : 0.f);
++    // PS5SD: the screen's bar counts tokens of a text job (patch 0103).
++    sd_activity_progress(static_cast<int>(done), p.job->txt_gen.max_tokens, done > 0 ? static_cast<float>(secs / done) : 0.f);
+     return !p.job->cancel_requested.load();  // a cancel stops the run before the next token
+ }
+ 
+@@ -674,8 +676,12 @@
+                          std::string& error_code,
+                          std::string& error_message) {
+     std::vector<sd_llm_message_t> messages;
++    std::string                  activity_prompt;  // PS5SD: the first user message, for the screen
+     for (const auto& m : job.txt_gen.messages) {
+         messages.push_back({m.first.c_str(), m.second.c_str()});
++        if (activity_prompt.empty() && m.first == "user") {
++            activity_prompt = m.second;
++        }
+     }
+     sd_llm_generate_params_t params;
+     sd_llm_generate_params_init(&params);
+@@ -708,6 +714,9 @@
+         JobCallbacksGuard callbacks(runtime.sd_ctx, job);
+         sd_events_progress(0, job.txt_gen.max_tokens, 0.f);  // not the last image's steps
+         progress.started = std::chrono::steady_clock::now();
++        // PS5SD: the application's screen shows a text job as a job (patch 0103);
++        // it showed "Ready for prompts" while a prompt was written.
++        sd_activity_job_begin("txt_gen", activity_prompt.c_str(), 0, 0, job.txt_gen.max_tokens);
+         sd_llm_generate(runtime.sd_ctx, &params, &result);
+     }
+     const bool ok = result.status == SD_LLM_OK;
+@@ -740,6 +749,7 @@
+         LOG_WARN("job %s: %s", job.id.c_str(), error_message.c_str());
+     }
+     sd_llm_result_free(&result);
++    sd_activity_job_end(ok ? 1 : 0, ok ? "" : (error_code == "cancelled" ? "Cancelled" : error_message.c_str()));
+     return ok;
+ }
+ 

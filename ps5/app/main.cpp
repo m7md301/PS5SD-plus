@@ -366,6 +366,7 @@ std::atomic<int>  g_server_port{kPort};
 std::atomic<int>     g_model_loads{0};
 std::atomic<int64_t> g_largest_ok{0};
 std::atomic<int64_t> g_job_size{0};
+std::atomic<bool> g_text_job{false};  // the job that runs is a text job (patch 0103)
 std::atomic<bool> g_quit_requested{false};
 std::atomic<bool> g_quit_file{false};  // kQuit seen by watch_quit_file()
 
@@ -1909,6 +1910,7 @@ extern "C" int sd_activity_job_allowed(const char * kind, const char * const * l
 extern "C" void sd_activity_job_begin(const char * kind, const char * prompt, int w, int h, int steps) {
     std::printf("ps5sd: request %s, %dx%d, %d steps\n", kind, w, h, steps);
     g_job_size = (int64_t) w * h;
+    g_text_job = std::strcmp(kind, "txt_gen") == 0;
     g_status.set_progress(0, steps, 0);
     set_phase("Generating", prompt != nullptr && *prompt != '\0' ? prompt : kind);
 }
@@ -3084,6 +3086,7 @@ static bool is_png_path(const std::string & path) {
 
 extern "C" void sd_activity_job_end(int ok, const char * output_path) {
     log_memory("after a request");
+    const bool text_job = g_text_job.exchange(false);
     if (ok && g_job_size > g_largest_ok) {
         g_largest_ok = g_job_size.load();
     }
@@ -3131,7 +3134,7 @@ extern "C" void sd_activity_job_end(int ok, const char * output_path) {
     if (g_quit_requested || g_switching) {
         return;
     }
-    set_phase("Ready", first.empty() ? "image sent" : std::string("saved ") + first);
+    set_phase("Ready", text_job ? "text written" : first.empty() ? "image sent" : std::string("saved ") + first);
 }
 
 int main(int, char **) {
