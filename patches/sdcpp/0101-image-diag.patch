@@ -1,0 +1,80 @@
+diff --git a/src/llm_generate.cpp b/src/llm_generate.cpp
+--- a/src/llm_generate.cpp
++++ b/src/llm_generate.cpp
+@@ -419,6 +419,7 @@
+                     fail(result, SD_LLM_INVALID_ARGUMENT, "image_count is 0 to 4");
+                     return result->status;
+                 }
++                LOG_INFO("[ps5diag] run: image_count=%d", image_count);
+                 if (image_count > 0) {
+                     if (target.llm->config.arch != LLM::LLMArch::QWEN3_VL) {
+                         fail(result, SD_LLM_UNSUPPORTED, "only a Qwen3-VL text encoder reads images here");
+@@ -467,6 +468,7 @@
+                     fail(result, SD_LLM_INVALID_ARGUMENT, "the messages cannot be tokenized" + (error.empty() ? "" : ": " + error));
+                     return result->status;
+                 }
++                LOG_INFO("[ps5diag] prompt tokens=%d", static_cast<int>(prompt_ids.size()));
+                 // PS5SD: the images of the request (Qwen3-VL with vision weights). The
+                 // vision tower makes the embeddings of each image; the tokens replace its
+                 // <|image_pad|> placeholder in the prompt, and the grid feeds mrope.
+@@ -494,7 +496,9 @@
+                             fail(result, SD_LLM_INVALID_ARGUMENT, "the prompt has no place for image " + std::to_string(i));
+                             return result->status;
+                         }
++                        LOG_INFO("[ps5diag] image %d: %dx%d ch=%d", i, static_cast<int>(img.width), static_cast<int>(img.height), static_cast<int>(img.channel));
+                         sd::Tensor<float> rgb = sd::pipeline::ensure_image_tensor_channels(sd_image_to_tensor(img), 3);
++                        LOG_INFO("[ps5diag] tensor %lldx%lld ch=%lld", static_cast<long long>(rgb.shape()[0]), static_cast<long long>(rgb.shape()[1]), static_cast<long long>(rgb.shape()[2]));
+                         // The vision tower wants sides of patch*merge: about 512x512 pixels in all.
+                         const int64_t src_w    = rgb.shape()[0];
+                         const int64_t src_h    = rgb.shape()[1];
+@@ -511,13 +515,17 @@
+                                 h_bar -= factor;
+                             }
+                         }
++                        LOG_INFO("[ps5diag] patch=%d merge=%d w_bar=%lld h_bar=%lld", patch, static_cast<int>(target.llm->config.vision.spatial_merge_size), static_cast<long long>(w_bar), static_cast<long long>(h_bar));
+                         if (w_bar != src_w || h_bar != src_h) {
+                             rgb = sd::ops::interpolate(rgb, { w_bar, h_bar, 3, 1 });
+                         }
++                        LOG_INFO("[ps5diag] resized ok");
+                         for (int64_t k = 0; k < rgb.numel(); ++k) {
+                             rgb[k] = std::clamp(rgb[k], 0.f, 1.f) * 2.f - 1.f;
+                         }
++                        LOG_INFO("[ps5diag] encoding image");
+                         std::vector<sd::Tensor<float>> outputs = target.llm->encode_image_outputs(sd->n_threads, rgb, false);
++                        LOG_INFO("[ps5diag] encoded outputs=%zu", outputs.size());
+                         if (outputs.empty() || outputs[0].shape().size() < 2) {
+                             fail(result, SD_LLM_FAILED, "the vision tower could not encode image " + std::to_string(i));
+                             return result->status;
+@@ -538,6 +546,7 @@
+                             deepstack_image_embeds[layer - 1].emplace_back(index, std::move(outputs[layer]));
+                         }
+                         image_grids.push_back({ index, count, static_cast<int>(h_bar / patch), static_cast<int>(w_bar / patch) });
++                        LOG_INFO("[ps5diag] image %d index=%d count=%d", i, index, count);
+                         image_tokens += count - 1;
+                         search       = marker + placeholder.size();
+                     }
+@@ -592,12 +601,14 @@
+                         if (n == 0) {
+                             input.assign(prompt_ids.begin(), prompt_ids.end());
+                             result->input_length = static_cast<int>(input.size());
++                            LOG_INFO("[ps5diag] prefill start n=%d ext=%zu", static_cast<int>(input.size()), image_embeds.size());
+                             lg                   = target.llm->compute_logits_cached(sd->n_threads,
+                                                                                      sd::Tensor<int32_t>::from_vector(input),
+                                                                                      0,
+                                                                                      image_embeds,
+                                                                                      deepstack_image_embeds,
+                                                                                      image_grids);
++                            LOG_INFO("[ps5diag] prefill done lg=%zu pos=%d", lg.numel(), target.llm->last_position());
+                         } else {
+                             input.push_back(sequence.back());
+                             const int start_pos = next_position >= 0 ? next_position : static_cast<int>(sequence.size()) - 1;
+@@ -606,6 +617,9 @@
+                                                                                      sd::Tensor<int32_t>::from_vector(input),
+                                                                                      start_pos);
+                         }
++                        if (n > 0) {
++                            LOG_INFO("[ps5diag] step %d lg=%zu pos=%d", n, lg.numel(), target.llm->last_position());
++                        }
+                         if (!lg.empty()) {
+                             next_position = target.llm->last_position() + 1;
+                         }
