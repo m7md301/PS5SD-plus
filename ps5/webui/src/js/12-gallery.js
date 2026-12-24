@@ -72,6 +72,7 @@
     it.title = l && l.title ? l.title : '';
     it.tags = l && l.tags ? l.tags : [];
     it.fav = !!(l && l.fav);
+    it.caption = l && l.caption ? l.caption : '';
   }
 
   function refreshGallery() { loadGallery(null, true); }
@@ -138,7 +139,7 @@
       for (var i = 0; i < tags.length; i++) if (tags[i].toLowerCase() === q.substring(1)) return true;
       return false;
     }
-    var all = String(it.prompt || '') + '\n' + String(it.title || '') + '\n' + tags.join('\n');
+    var all = String(it.prompt || '') + '\n' + String(it.title || '') + '\n' + tags.join('\n') + '\n' + String(it.caption || '');
     return all.toLowerCase().indexOf(q) >= 0;
   }
 
@@ -438,10 +439,11 @@
         img.src = it.url;
       }
     }
-    // Upscale and Edit take images only
+    // Upscale, Edit and Caption take images only
     $('lb-edit').style.display = isVideo(it) ? 'none' : '';
     $('lb-guide').style.display = isVideo(it) ? 'none' : '';
     show('lb-up', !isVideo(it) && upModels.length > 0, 'inline-block');
+    drawLbCap(it);
     drawLbFav(it);
     var dl = $('lb-dl');
     dl.href = it.url;
@@ -530,6 +532,10 @@
       if (k === 13 && document.activeElement && document.activeElement.tagName === 'INPUT') { saveLabels(); return false; }
       return true;
     }
+    if (cap.item) {
+      if (k === 27) { closeCaption(); return false; }
+      return true;
+    }
     if ($('me').style.display !== 'none') {
       if (k === 27) { maskDone(); return false; }
       return true;
@@ -550,7 +556,7 @@
       if (k === 46) { askDeleteImage(); return false; }
       if (k === 9) {
         // keep Tab inside the viewer
-        var ring = [$('lb-prev'), $('lb-dl'), $('lb-open'), $('lb-up'), $('lb-edit'), $('lb-guide'), $('lb-label'), $('lb-fav'), $('lb-infobtn'), $('lb-del'), $('lb-close'),
+        var ring = [$('lb-prev'), $('lb-dl'), $('lb-open'), $('lb-up'), $('lb-edit'), $('lb-guide'), $('lb-cap'), $('lb-label'), $('lb-fav'), $('lb-infobtn'), $('lb-del'), $('lb-close'),
           $('lb-next'), $('lb-cp'), $('lb-cn'), $('lb-ca'), $('lb-use')];
         var live = [];
         for (var i = 0; i < ring.length; i++) if (!ring[i].disabled && ring[i].style.display !== 'none' && ring[i].offsetParent !== null) live.push(ring[i]);

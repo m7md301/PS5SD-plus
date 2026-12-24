@@ -388,6 +388,8 @@
   .lb-main .lb-text { margin-right: 0; }
   .lb-neg { margin: 0 0 0.3rem; color: var(--muted); font-size: 0.9rem; max-height: 3.2em; overflow: auto; }
   .lb-copy { display: flex; flex-wrap: wrap; margin-top: 0.4rem; }
+  .lb-capsaved { margin: 0.25rem 0 0; color: var(--muted); font-size: 0.9rem; max-height: 6.4em; overflow: auto; white-space: pre-wrap; }
+  #cap-text { margin: 0.4rem 0 0.6rem; }
   .lb-copy button { min-height: 2.4rem; padding: 0 0.9rem; margin: 0 0.5rem 0 0; font-size: 0.85rem; }
   .lb-lab { display: flex; flex-wrap: wrap; align-items: center; margin-bottom: 0.3rem; }
   .lb-name { color: var(--text); font-weight: 500; margin-right: 0.6rem; }
@@ -1101,6 +1103,9 @@
     .dice { width: 3.15rem; min-height: 3.15rem; }
     .stage { min-height: 10rem; }
     textarea.big { min-height: 6rem; }
+    #capdlg .dlg-btns { flex-wrap: wrap; gap: 0.5rem; }
+    #capdlg .dlg-btns button { flex: 1 1 30%; min-width: 0; }
+    #capdlg .dlg-btns button + button { margin-left: 0; }
     .v-create .top .model { display: none; }
     @supports ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
       html:not(.tv) .tabs { background: var(--chrome); -webkit-backdrop-filter: saturate(180%) blur(20px); backdrop-filter: saturate(180%) blur(20px); }

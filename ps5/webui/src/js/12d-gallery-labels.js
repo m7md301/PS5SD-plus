@@ -72,7 +72,8 @@
       if (code !== 200) { toast(errText(code, data, 'Could not save the name and tags'), 6000); return; }
       // the star is not part of this dialog: the answer says whether the file has it (an older app: as it was)
       var fav = data && typeof data.fav === 'boolean' ? data.fav : !!it.fav;
-      if (data && (data.title || (data.tags && data.tags.length) || fav)) galleryLabels[it.name] = { title: data.title || '', tags: data.tags || [], fav: fav };
+      var capt = data && typeof data.caption === 'string' ? data.caption : it.caption || '';
+      if (data && (data.title || (data.tags && data.tags.length) || fav || capt)) galleryLabels[it.name] = { title: data.title || '', tags: data.tags || [], fav: fav, caption: capt };
       else delete galleryLabels[it.name];
       labelItem(it);
       closeLabels();
@@ -128,7 +129,8 @@
         return;
       }
       it.fav = data.fav;
-      if (data.fav || data.title || (data.tags && data.tags.length)) galleryLabels[it.name] = { title: data.title || '', tags: data.tags || [], fav: data.fav };
+      var capt = typeof data.caption === 'string' ? data.caption : it.caption || '';
+      if (data.fav || data.title || (data.tags && data.tags.length) || capt) galleryLabels[it.name] = { title: data.title || '', tags: data.tags || [], fav: data.fav, caption: capt };
       else delete galleryLabels[it.name];
       drawGallery();
       if (st.lb >= 0) {

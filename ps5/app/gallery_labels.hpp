@@ -1,9 +1,10 @@
 // What the gallery keeps besides its files: a name and tags for each file,
 // and the images that are not kept.
 //
-// The names, tags and favourites are in <outputs>/.labels.json, {"<file>": {"title":
-// "...", "tags": ["...", ...], "fav": true}}, so a PNG stays as it was made ("fav" is
-// there only when it is true). The web UI's
+// The names, tags, favourites and captions are in <outputs>/.labels.json, {"<file>":
+// {"title": "...", "tags": ["...", ...], "fav": true, "caption": "..."}}, so a PNG stays
+// as it was made ("fav" is there only when it is true, "caption" only when it is not
+// empty). The web UI's
 // search finds them (GET /ps5sd/v1/app/gallery/labels); the server's own
 // gallery listing does not read them.
 //
@@ -27,14 +28,16 @@ struct GalleryLabel {
     std::string              title;
     std::vector<std::string> tags;
     bool                     fav = false;  // a favourite (the web UI's star)
+    std::string              caption;      // what the picture shows, written by the text encoder
 };
 
 class GalleryLabels {
   public:
     explicit GalleryLabels(std::string outputs_dir) : dir_(std::move(outputs_dir)) {}
 
-    // {"labels": {"<file>": {"title", "tags", "fav"}}, "favourites": true}: every file that has a
-    // name, tags or a favourite mark ("fav" only when it is set). "favourites" says this app
+    // {"labels": {"<file>": {"title", "tags", "fav", "caption"}}, "favourites": true}: every file
+    // that has a name, tags, a favourite mark or a caption ("fav" only when it is set, "caption"
+    // only when it is not empty). "favourites" says this app
     // keeps the mark; an older app's answer lacks it.
     std::string all_json() const;
 
@@ -48,9 +51,14 @@ class GalleryLabels {
     bool set(const std::string & file, const std::string & title, const std::vector<std::string> & tags,
              GalleryLabel & out, std::string & error);
 
-    // Marks a file as a favourite, or takes the mark off; its name and tags stay. The same
-    // refusals as set() for a file that is not there. out is the label as kept.
+    // Marks a file as a favourite, or takes the mark off; its name, tags and caption stay.
+    // The same refusals as set() for a file that is not there. out is the label as kept.
     bool set_fav(const std::string & file, bool fav, GalleryLabel & out, std::string & error);
+
+    // Sets the caption of a file: what the picture shows (trimmed, its whitespace made one
+    // space, at most 1000 characters). An empty caption removes it; the name, tags and star
+    // stay. The same refusals as set() for a file that is not there. out is the label as kept.
+    bool set_caption(const std::string & file, const std::string & caption, GalleryLabel & out, std::string & error);
 
     // Forgets a file's entry (its file was deleted).
     void remove(const std::string & file);

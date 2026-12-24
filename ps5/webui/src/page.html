@@ -753,7 +753,9 @@
     <p><b>History</b> under the prompt lists the last 50 prompts, with their negative prompts and models. A click puts one back (the negative prompt too), the <b>×</b> removes one. The list is kept on the console, so every browser and device has it. A prompt with a placeholder is kept as you typed it.</p>
     <h2 id="help-enhance">Enhance: a fuller prompt</h2>
     <p><b>Enhance</b> under the prompt lets the model's own text encoder write a fuller prompt from yours: the subject, the setting, the style, the light and the composition, in one paragraph in English. It takes about half a minute. Nothing is downloaded for it and nothing leaves the console. The text is written as a job in the queue, so it waits while an image is made, and <b>Stop</b> ends it. <b>Undo</b> gives your prompt back, and Enhance once more writes another version of it.</p>
-    <p>The button is there for the models whose text encoder is a chat model: Z-Image, FLUX.2 Klein 4B, FLUX.3 Klein, Krea 2, Ideogram 4.6 and MOSS-Image. The other models have no such encoder (SDXL, SD 1.5, Anima) or one this cannot write with yet (FLUX.2 Klein 9B). Words in quotation marks stay as they are, so a sign keeps its text. A prompt with <code>{a|b}</code> or a <code>__name__</code> is not rewritten; <code>__lora__</code> stays as typed. With <b>Random prompt for each image</b> on, the prompt box is not used, so there is nothing to enhance.</p>
+    <p>The button is there for the models whose text encoder is a chat model: Z-Image, FLUX.2 Klein 4B, FLUX.3 Klein, Krea 2, Ideogram 4.6, FLUX.2 Klein 9B and MOSS-Image. The other models have no such encoder (SDXL, SD 1.5, Anima). Words in quotation marks stay as they are, so a sign keeps its text. A prompt with <code>{a|b}</code> or a <code>__name__</code> is not rewritten; <code>__lora__</code> stays as typed. With <b>Random prompt for each image</b> on, the prompt box is not used, so there is nothing to enhance.</p>
+    <h2 id="help-caption">Caption: what a picture shows</h2>
+    <p><b>Caption</b> in the viewer (on an image) lets the loaded text encoder read the picture and write what it shows: the subject, the setting, the style, the light, the colours and the composition. It needs a Qwen3-VL text encoder with its vision weights (the Ideogram 4.6 preset carries them); the button is there only while such a model is loaded. The caption is written as a job in the queue, so it waits while an image is made, and <b>Stop</b> ends it. <b>Copy</b> copies the text, <b>Use as prompt</b> puts it into the prompt box of the Create tab, and <b>Save</b> keeps it in the file's metadata next to the gallery, as its name and tags are (not in the PNG). The viewer shows a kept caption under what made the image, and the search finds it.</p>
     <h2 id="help-extend">Extend a picture</h2>
     <p>Start from an image (or press Edit on one of the gallery), then <b>Extend</b>: pick 128 to 512 px for each side that should grow and press Extend. The page puts the picture on a larger canvas, fills the new part with the colours of the edge and masks it, a little way into the picture too, so the join blends. Say in the prompt what should be there and press Generate. The strength goes to 1, and the picture keeps its own pixels (<b>Only the masked area</b>); the part that is made reaches as far into the picture as the new part is wide, so the model sees what it continues. <b>Undo the last</b> takes the last extension back. A picture can grow to 4096 px on a side.</p>
     <h2 id="help-nokeep">Images that are not kept</h2>
@@ -856,6 +858,7 @@
       <button type="button" id="lb-up" style="display:none">Upscale</button>
       <button type="button" id="lb-edit" title="Use as the start image on the Create tab">Edit</button>
       <button type="button" id="lb-guide" title="Use as the guide image (ControlNet) on the Create tab">Guide</button>
+      <button type="button" id="lb-cap" title="Write what this picture shows with the loaded vision model" style="display:none">Caption</button>
       <button type="button" id="lb-label" title="A name and tags for this file, which the search finds">Name</button>
       <button type="button" id="lb-fav" aria-pressed="false" title="Add to the favourites" style="display:none">&#9734; Favourite</button>
       <button type="button" id="lb-infobtn" aria-pressed="true" title="Show or hide what made the image" style="display:none">Info</button>
@@ -876,6 +879,7 @@
         <p class="lb-neg" id="lb-neg" style="display:none"></p>
         <p class="lb-set" id="lb-set"></p>
       </div>
+      <p class="lb-capsaved" id="lb-capsaved" style="display:none"></p>
       <div class="lb-copy" id="lb-copy">
         <button type="button" id="lb-cp">Copy prompt</button>
         <button type="button" id="lb-cn" style="display:none">Copy negative</button>
@@ -895,6 +899,22 @@
     <div class="dlg-btns">
       <button type="button" id="ld-cancel">Cancel</button>
       <button type="button" id="ld-save">Save</button>
+    </div>
+  </div>
+</div>
+<div class="dlg" id="capdlg" style="display:none" role="dialog" aria-modal="true" aria-labelledby="cap-title">
+  <div class="dlg-box wide">
+    <div class="dlg-title" id="cap-title">Caption</div>
+    <p class="mmeta" id="cap-file"></p>
+    <p class="mmeta" id="cap-state"></p>
+    <textarea id="cap-text" rows="4" maxlength="1000" spellcheck="false" autocapitalize="off" placeholder="Write a caption, or press Write a caption with a vision model loaded"></textarea>
+    <div class="dlg-btns">
+      <button type="button" id="cap-cancel">Close</button>
+      <button type="button" id="cap-run">Write a caption</button>
+      <button type="button" id="cap-stop" style="display:none">Stop</button>
+      <button type="button" id="cap-copy">Copy</button>
+      <button type="button" id="cap-prompt">Use as prompt</button>
+      <button type="button" class="on" id="cap-save">Save</button>
     </div>
   </div>
 </div>
@@ -1013,6 +1033,7 @@
 @@include js/09g-prompt-history.js
 @@include js/09h-prompt-books.js
 @@include js/09i-enhance.js
+@@include js/09j-caption.js
 @@include js/10-controls.js
 @@include js/10b-create-layout.js
 @@include js/11-help.js

@@ -2885,7 +2885,7 @@ extern "C" int sd_app_request(const char * method, const char * path, const char
         std::vector<std::string> tags;
         bool                     ok = j.is_object() && j.contains("name") && j["name"].is_string() &&
                   (!j.contains("title") || j["title"].is_string()) && (!j.contains("tags") || j["tags"].is_array()) &&
-                  (!j.contains("fav") || j["fav"].is_boolean());
+                  (!j.contains("fav") || j["fav"].is_boolean()) && (!j.contains("caption") || j["caption"].is_string());
         if (ok && j.contains("tags")) {
             for (const auto & t : j["tags"]) {
                 ok = ok && t.is_string();
@@ -2898,25 +2898,36 @@ extern "C" int sd_app_request(const char * method, const char * path, const char
         std::string  error;
         bool         saved = false;
         if (!ok) {
-            out    = error_json("the body must be {\"name\": \"<file>\", \"title\": \"...\", \"tags\": [\"...\"], \"fav\": true}");
+            out    = error_json("the body must be {\"name\": \"<file>\", \"title\": \"...\", \"tags\": [\"...\"], \"fav\": true, \"caption\": \"...\"}");
             status = 400;
         } else if (!gallery_name_ok(j["name"].get<std::string>())) {
             out    = error_json("not a gallery file: " + j["name"].get<std::string>());
             status = 400;
         } else {
             const std::string file = j["name"].get<std::string>();
-            // a body with "fav" and neither "title" nor "tags" is only the star: the name and tags stay
-            const bool only_fav = j.contains("fav") && !j.contains("title") && !j.contains("tags");
-            saved = only_fav || g_labels.set(file, j.value("title", std::string()), tags, label, error);
+            // each field is its own call: the others stay as they are (a body with "fav" alone is only
+            // the star; one with "caption" alone only the caption)
+            const bool has_names = j.contains("title") || j.contains("tags");
+            saved = true;
+            if (has_names || (!j.contains("fav") && !j.contains("caption"))) {
+                saved = g_labels.set(file, j.value("title", std::string()), tags, label, error);
+            }
             if (saved && j.contains("fav")) {
                 saved = g_labels.set_fav(file, j["fav"].get<bool>(), label, error);
+            }
+            if (saved && j.contains("caption")) {
+                saved = g_labels.set_caption(file, j["caption"].get<std::string>(), label, error);
             }
             if (!saved) {
                 out    = error_json(error);
                 status = error.rfind("no file", 0) == 0 ? 404 : 400;
             } else {
-                out    = nlohmann::json{ { "name", file }, { "title", label.title }, { "tags", label.tags }, { "fav", label.fav } }.dump(
-                    -1, ' ', false, nlohmann::json::error_handler_t::replace);
+                out    = nlohmann::json{ { "name", file },
+                                          { "title", label.title },
+                                          { "tags", label.tags },
+                                          { "fav", label.fav },
+                                          { "caption", label.caption } }
+                             .dump(-1, ' ', false, nlohmann::json::error_handler_t::replace);
                 status = 200;
             }
         }

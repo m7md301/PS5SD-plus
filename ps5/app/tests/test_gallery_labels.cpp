@@ -120,6 +120,47 @@ void test_favourites(const fs::path & dir) {
     check(g.set_fav("sd_2.png", true, out, error) && !labels_of(g).contains("sd_1.png"), "the star of a deleted file is dropped");
 }
 
+void test_captions(const fs::path & dir) {
+    touch(dir / "sd_1.png");
+    touch(dir / "sd_2.png");
+    GalleryLabels g(dir.u8string());
+    GalleryLabel  out;
+    std::string   error;
+    check(g.set_caption("sd_1.png", "  A cat on a roof,\n at sunset\t ", out, error), "caption: " + error);
+    check(out.caption == "A cat on a roof, at sunset", "the caption is one line, trimmed");
+    check(out.title.empty() && out.tags.empty() && !out.fav, "a caption alone keeps nothing else");
+    nlohmann::json all = labels_of(g);
+    check(all["sd_1.png"]["caption"] == "A cat on a roof, at sunset" && !all["sd_1.png"].contains("fav"),
+          "kept in the file");
+    check(!all["sd_1.png"].contains("title") || all["sd_1.png"]["title"] == "", "no name");
+
+    // the name, tags and star keep the caption; the caption keeps them
+    check(g.set("sd_1.png", "Old town", { "night" }, out, error) && out.caption == "A cat on a roof, at sunset",
+          "a name keeps the caption: " + error);
+    check(g.set_fav("sd_1.png", true, out, error) && out.caption == "A cat on a roof, at sunset", "a star keeps the caption");
+    all = labels_of(g);
+    check(all["sd_1.png"]["title"] == "Old town" && all["sd_1.png"]["tags"].size() == 1 && all["sd_1.png"]["fav"] == true &&
+              all["sd_1.png"]["caption"] == "A cat on a roof, at sunset",
+          "name, tags, star and caption together");
+    check(g.set_caption("sd_1.png", "A town at night", out, error) && out.title == "Old town" && out.tags.size() == 1 && out.fav,
+          "the caption keeps the name, tags and star");
+    check(g.set_caption("sd_1.png", "", out, error) && out.caption.empty(), "an empty caption clears it");
+    all = labels_of(g);
+    check(!all["sd_1.png"].contains("caption") && all["sd_1.png"]["title"] == "Old town", "the field goes, the rest stays");
+    check(g.set("sd_1.png", "", {}, out, error) && out.fav && labels_of(g)["sd_1.png"]["tags"].empty() &&
+              !labels_of(g)["sd_1.png"].contains("caption"),
+          "no name, no tags, no caption: the star alone keeps the entry");
+    check(g.set_fav("sd_1.png", false, out, error) && !labels_of(g).contains("sd_1.png"), "no name, no tags, no caption, no star: no entry");
+
+    check(g.set_caption("sd_2.png", std::string(1000, 'c'), out, error), "1000 characters fit");
+    check(!g.set_caption("sd_2.png", std::string(1001, 'c'), out, error) && error.rfind("a caption is at most 1000", 0) == 0,
+          "1001 do not");
+    check(!g.set_caption("sd_9.png", "x", out, error) && error.rfind("no file", 0) == 0, "a file that is not there");
+    check(!g.set_caption("../sd_2.png", "x", out, error), "no folders");
+    all = labels_of(g);
+    check(all["sd_2.png"]["caption"] == std::string(1000, 'c'), "the refused caption changed nothing");
+}
+
 void test_temporary(const fs::path & dir) {
     touch(dir / "tmp_sd_20261023_1.png");
     touch(dir / "tmp_sd_20261023_2.webm");
@@ -157,6 +198,7 @@ int main() {
     test_labels(dir / "a");
     test_temporary(dir / "b");
     test_favourites(dir / "c");
+    test_captions(dir / "d");
     fs::remove_all(dir);
     if (failures) {
         std::printf("%d failure(s)\n", failures);

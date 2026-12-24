@@ -141,8 +141,11 @@
     var j = data && data.sdcpp;
     var has = !!(j || (data && data.prompt));
     var labelled = drawLbLabel(it);
-    show('lb-info', has || labelled, 'flex');
-    lbClass(has || labelled);
+    var capt = it.caption || '';
+    text($('lb-capsaved'), capt ? 'Caption: ' + capt : '');
+    show('lb-capsaved', !!capt);
+    show('lb-info', has || labelled || !!capt, 'flex');
+    lbClass(has || labelled || !!capt);
     show('lb-text', has);
     show('lb-copy', has, 'flex');
     show('lb-use', !!j, 'inline-block');

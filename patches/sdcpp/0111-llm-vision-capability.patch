@@ -1,0 +1,32 @@
+--- a/include/stable-diffusion.h
++++ b/include/stable-diffusion.h
+@@ -806,6 +806,7 @@
+     char size[16];                // "0.6B", "4B", ...; "" when not known
+     bool instruct;                // false for a Base model: it does not follow a chat instruction
+     bool think_block;             // the prompt closes an empty think block (Qwen3 with thinking)
++    bool vision;                  // its vision tower is loaded (--llm_vision): it reads pictures too
+     char reason[256];             // why not, when status is not SD_LLM_OK
+ } sd_llm_info_t;
+ 
+--- a/src/llm_generate.cpp
++++ b/src/llm_generate.cpp
+@@ -378,6 +378,7 @@
+                 } else {
+                     info->think_block = config.arch == LLM::LLMArch::QWEN3;
+                 }
++                info->vision = llm != nullptr && llm->enable_vision;
+                 info->status = SD_LLM_OK;
+                 if (target != nullptr) {
+                     *target = t;
+--- a/examples/server/main.cpp
++++ b/examples/server/main.cpp
+@@ -309,7 +309,8 @@
+             llm = {{"arch", info.arch},
+                    {"name", info.name},
+                    {"size", info.size[0] != '\0' ? json(info.size) : json(nullptr)},
+-                   {"instruct", info.instruct}};
++                   {"instruct", info.instruct},
++                   {"vision", info.vision}};
+         }
+         // A Base model (Anima's Qwen3 0.6B Base) continues text and answers no chat: with the chat
+         // template of this route it wrote only repeated symbols on the console, so it counts as "cannot".

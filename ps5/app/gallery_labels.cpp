@@ -17,9 +17,10 @@ namespace ps5sd {
 
 namespace {
 
-constexpr size_t kTitleMax = 100;  // characters (UTF-8 sequences), as the web UI's field
-constexpr size_t kTagMax   = 40;
-constexpr size_t kTagsMax  = 20;
+constexpr size_t kTitleMax   = 100;   // characters (UTF-8 sequences), as the web UI's field
+constexpr size_t kTagMax     = 40;
+constexpr size_t kTagsMax    = 20;
+constexpr size_t kCaptionMax = 1000;
 
 std::string trim(const std::string & s) {
     size_t a = 0, b = s.size();
@@ -107,12 +108,61 @@ nlohmann::json kept_entries(const std::string & dir, const nlohmann::json & all,
     return kept;
 }
 
-nlohmann::json entry_json(const std::string & title, const std::vector<std::string> & tags, bool fav) {
+nlohmann::json entry_json(const std::string & title, const std::vector<std::string> & tags, bool fav,
+                          const std::string & caption) {
     nlohmann::json e = { { "title", title }, { "tags", tags } };
     if (fav) {
         e["fav"] = true;
     }
+    if (!caption.empty()) {
+        e["caption"] = caption;
+    }
     return e;
+}
+
+// The caption as it is kept: trimmed, every run of white space (line breaks too) one space.
+std::string caption_form(const std::string & s) {
+    std::string out;
+    bool        space = false;
+    for (unsigned char c : s) {
+        if (c == ' ' || c == '\t' || c == '\n' || c == '\r') {
+            space = !out.empty();
+        } else if (c < 0x20 || c == 0x7F) {
+            out.push_back(' ');
+            space = false;
+        } else {
+            if (space) {
+                out.push_back(' ');
+            }
+            space = false;
+            out.push_back(static_cast<char>(c));
+        }
+    }
+    return out;
+}
+
+// The caption of an entry of the labels file (empty when it has none).
+std::string entry_caption(const nlohmann::json & all, const std::string & file) {
+    return all.contains(file) && all[file].is_object() ? all[file].value("caption", std::string()) : std::string();
+}
+
+// The title, tags, star and caption of a file's entry.
+void entry_fields(const nlohmann::json & all, const std::string & file, std::string & title,
+                  std::vector<std::string> & tags, bool & fav, std::string & caption) {
+    if (!all.contains(file) || !all[file].is_object()) {
+        return;
+    }
+    const nlohmann::json & e = all[file];
+    title   = e.value("title", std::string());
+    caption = e.value("caption", std::string());
+    fav     = e.value("fav", false);
+    if (e.contains("tags") && e["tags"].is_array()) {
+        for (const auto & t : e["tags"]) {
+            if (t.is_string()) {
+                tags.push_back(t.get<std::string>());
+            }
+        }
+    }
 }
 
 }  // namespace
@@ -161,19 +211,21 @@ bool GalleryLabels::set(const std::string & file, const std::string & title_in, 
 
     std::lock_guard<std::mutex> lock(mutex_);
     nlohmann::json              all = read_labels(fs::u8path(path()));
-    // the favourite mark stays as it is: the name and tags do not touch it
-    const bool fav = all.contains(file) && all[file].is_object() && all[file].value("fav", false);
-    nlohmann::json kept = kept_entries(dir_, all, file);
-    if (!title.empty() || !tags.empty() || fav) {
-        kept[file] = entry_json(title, tags, fav);
+    // the favourite mark and the caption stay as they are: the name and tags do not touch them
+    const bool        fav     = all.contains(file) && all[file].is_object() && all[file].value("fav", false);
+    const std::string caption = entry_caption(all, file);
+    nlohmann::json    kept    = kept_entries(dir_, all, file);
+    if (!title.empty() || !tags.empty() || fav || !caption.empty()) {
+        kept[file] = entry_json(title, tags, fav, caption);
     }
     if (!write_whole(fs::u8path(path()), kept.dump(1))) {
         error = "could not write " + path();
         return false;
     }
-    out.title = title;
-    out.tags  = tags;
-    out.fav   = fav;
+    out.title   = title;
+    out.tags    = tags;
+    out.fav     = fav;
+    out.caption = caption;
     return true;
 }
 
@@ -185,29 +237,56 @@ bool GalleryLabels::set_fav(const std::string & file, bool fav, GalleryLabel & o
     }
     std::lock_guard<std::mutex> lock(mutex_);
     nlohmann::json              all = read_labels(fs::u8path(path()));
-    std::string                 title;
+    std::string                 title, caption;
     std::vector<std::string>    tags;
-    if (all.contains(file) && all[file].is_object()) {
-        title = all[file].value("title", std::string());
-        if (all[file].contains("tags") && all[file]["tags"].is_array()) {
-            for (const auto & t : all[file]["tags"]) {
-                if (t.is_string()) {
-                    tags.push_back(t.get<std::string>());
-                }
-            }
-        }
-    }
+    bool                        old_fav = false;
+    entry_fields(all, file, title, tags, old_fav, caption);
     nlohmann::json kept = kept_entries(dir_, all, file);
-    if (!title.empty() || !tags.empty() || fav) {
-        kept[file] = entry_json(title, tags, fav);
+    if (!title.empty() || !tags.empty() || fav || !caption.empty()) {
+        kept[file] = entry_json(title, tags, fav, caption);
     }
     if (!write_whole(fs::u8path(path()), kept.dump(1))) {
         error = "could not write " + path();
         return false;
     }
-    out.title = title;
-    out.tags  = tags;
-    out.fav   = fav;
+    out.title   = title;
+    out.tags    = tags;
+    out.fav     = fav;
+    out.caption = caption;
+    return true;
+}
+
+bool GalleryLabels::set_caption(const std::string & file, const std::string & caption_in, GalleryLabel & out,
+                                std::string & error) {
+    std::error_code ec;
+    if (!plain_file_name(file) || !fs::is_regular_file(fs::u8path(dir_) / fs::u8path(file), ec)) {
+        error = "no file " + file + " in the gallery";
+        return false;
+    }
+    const std::string caption = caption_form(caption_in);
+    if (chars(caption) > kCaptionMax) {
+        error = "a caption is at most 1000 characters";
+        return false;
+    }
+    std::lock_guard<std::mutex> lock(mutex_);
+    nlohmann::json              all = read_labels(fs::u8path(path()));
+    std::string                 title;
+    std::vector<std::string>    tags;
+    bool                        fav = false;
+    std::string                 old_caption;
+    entry_fields(all, file, title, tags, fav, old_caption);
+    nlohmann::json kept = kept_entries(dir_, all, file);
+    if (!title.empty() || !tags.empty() || fav || !caption.empty()) {
+        kept[file] = entry_json(title, tags, fav, caption);
+    }
+    if (!write_whole(fs::u8path(path()), kept.dump(1))) {
+        error = "could not write " + path();
+        return false;
+    }
+    out.title   = title;
+    out.tags    = tags;
+    out.fav     = fav;
+    out.caption = caption;
     return true;
 }
 

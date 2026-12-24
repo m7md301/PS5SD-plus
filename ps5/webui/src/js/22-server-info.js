@@ -32,9 +32,11 @@
             summary();
             applyVideoMode(caps);
             enhCaps(caps.text_generation || null);   // Enhance (09i): whether the model writes text
+            capCaps(caps.text_generation || null);   // Caption (09j): whether it reads pictures too
           } else {
             applyVideoMode(null);
             enhCaps(null);
+            capCaps(null);
           }
           if (c1 === 200) samplerNames = names(samplers);
           fill($('sampler'), names(samplers));

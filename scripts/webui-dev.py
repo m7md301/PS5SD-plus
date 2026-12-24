@@ -1762,8 +1762,8 @@ class MockGenerate:
             return 200, {"supported_modes": ["img_gen"], "features": {"cancel_generating": True},
                          "limits": {"max_repeat": 16}, "upscalers": [],
                          "text_generation": {"available": True, "reason": None,
-                                             "llm": {"arch": "qwen3", "name": "Qwen3-4B-Instruct-2507", "size": "4B",
-                                                     "instruct": True},
+                                             "llm": {"arch": "qwen3vl", "name": "Qwen3-VL-8B-Instruct", "size": "8B",
+                                                     "instruct": True, "vision": True},
                                              "limits": {"max_characters": 8000, "min_tokens": 1, "max_tokens": 512},
                                              "defaults": {"max_tokens": 200, "temperature": 0.7, "top_p": 0.8}}}
         if method == "POST" and route == "/sdcpp/v1/txt_gen":
@@ -1840,27 +1840,32 @@ class MockGallery:
             j = json.loads(body or b"")
         except ValueError:
             j = None
-        if not isinstance(j, dict) or not isinstance(j.get("name"), str):
+        if not isinstance(j, dict) or not isinstance(j.get("name"), str) or (
+                "caption" in j and not isinstance(j.get("caption"), str)):
             return 400, {"error": {"code": "invalid_request", "message": "the body must be {\"name\": ...}"}}, {}
         name = j["name"]
         with self.lock:
             if not any(x["name"] == name for x in self.items):
                 return 404, {"error": {"code": "not_found", "message": "no file " + name + " in the gallery"}}, {}
-            old = self.labels.get(name, {"title": "", "tags": [], "fav": False})
-            title, tags, fav = old["title"], old["tags"], old["fav"]
-            if "title" in j or "tags" in j or "fav" not in j:
+            old = self.labels.get(name, {"title": "", "tags": [], "fav": False, "caption": ""})
+            title, tags, fav, caption = old["title"], old["tags"], old["fav"], old.get("caption", "")
+            if "title" in j or "tags" in j or (not j.keys() & {"fav", "caption"}):
                 title = str(j.get("title", "")).strip()
                 tags = [str(t).strip().lstrip("#").strip() for t in j.get("tags", []) if str(t).strip()]
             if "fav" in j and self.favourites:
                 fav = bool(j["fav"])
+            if "caption" in j:
+                caption = re.sub(r"\s+", " ", j["caption"].strip())
             entry = {"title": title, "tags": tags}
             if fav:
                 entry["fav"] = True
-            if title or tags or fav:
+            if caption:
+                entry["caption"] = caption
+            if title or tags or fav or caption:
                 self.labels[name] = entry
             else:
                 self.labels.pop(name, None)
-            out = {"name": name, "title": title, "tags": tags}
+            out = {"name": name, "title": title, "tags": tags, "caption": caption}
             if self.favourites:
                 out["fav"] = fav
             return 200, out, {}
