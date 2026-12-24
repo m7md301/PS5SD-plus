@@ -1087,7 +1087,10 @@ curl http://<console>:7860/sdcpp/v1/txt_gen -H 'Content-Type: application/json' 
   its tokens count in `prompt_tokens`: a 320x320 picture adds 100. On the console a 319x320 picture with
   "Describe this image in one sentence." and `max_tokens` 32: `prompt_tokens` 117 (17 text + 100 image), 32
   tokens in 4.8 s for the first request after the load and 1.7 s for the next
-  ([CONSOLE.md](CONSOLE.md#image-to-text-2026-12-24)).
+  ([CONSOLE.md](CONSOLE.md#image-to-text-2026-12-24)). The web UI's Caption button sends one plain user
+  message, "Describe this image in detail, in English. Do not include any links." and 120 tokens: a
+  1024x1024 picture becomes 512x512, 256 image tokens, `prompt_tokens` 281, 120 tokens in 9.4 s on the
+  console ([CONSOLE.md](CONSOLE.md#caption-in-the-viewer-2026-12-24)).
 - `max_tokens`: 1 to 512 (200). `temperature`: 0 to 2 (0.7); 0 always takes the most likely token. `top_p`:
   above 0, at most 1 (0.8). `seed`: -1 (a new one each run).
 - The answer is `202` with a job of the kind `txt_gen`, in the queue of the images: it waits behind a running
@@ -1111,11 +1114,10 @@ curl http://<console>:7860/sdcpp/v1/txt_gen -H 'Content-Type: application/json' 
   `max_tokens` together stay under 256 tokens. Since 1.14.0 Qwen3 and Qwen3-VL models keep a KV cache of
   the tokens seen so far: the prompt is computed once and each new token then runs alone, about 20–25
   tokens a second at 32 tokens ([CONSOLE.md](CONSOLE.md#kv-cache-for-text-generation-2026-12-24)).
-  MOSS-Image's Qwen3.5 9B (Q4_K_M) has no cache yet: the whole chat is computed again for each token, so
-  a long one is slower (1.7 tokens a second at 576 tokens, 0.9 at 1088, 0.5 at 2048;
-  [CONSOLE.md](CONSOLE.md#text-from-the-text-encoder-and-enhance-2026-11-30)), and it wrote 32 tokens in
-  11.3 s at 39 prompt tokens, about 3 tokens a second; its output head (Q6_K) stays loaded with the rest
-  of the text encoder.
+  Since 1.17.0 Qwen3.5 (MOSS-Image's 9B Q4_K_M) has one too: its linear-attention layers keep the
+  convolution's last inputs and the recurrent state with the attention layers' K/V, so it writes about 19
+  tokens a second (32 tokens in 1.7 s against 11.3 s without; [CONSOLE.md](CONSOLE.md#qwen35-kv-cache-2026-12-24));
+  its output head (Q6_K) stays loaded with the rest of the text encoder.
 
 ## Hires fix and upscaling
 

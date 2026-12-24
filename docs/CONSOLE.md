@@ -2112,3 +2112,41 @@ build Ideogram 4.6 ignored the vision weights (`text_encoders.llm.visual.` in th
 names went through the Qwen2.5-VL map, which left the pos_embed (and the rest of the tower) unloaded; with
 `--llm_vision` the weights now load and the 117-token prompt runs through the KV cache: 32 tokens in 4.8 s for
 the first request after the load and 1.7 s for the next (about 0.05 s a token).
+
+## Caption in the viewer (2026-12-24)
+
+The 1.17.0 build on FW 13.60, the **Ideogram 4.6 vision test** preset (Qwen3-VL-8B-Instruct-IQ4_XS and
+mmproj-Qwen3VL-8B-Instruct-Q8_0), the viewer's **Caption** button on a 1024x1024 gallery PNG (a red apple on a
+wooden table):
+
+| Prompt | Image tokens | `prompt_tokens` | New tokens | Time | Text |
+|---|---|---|---|---|---|
+| "Describe this image in detail, in English. Do not include any links." | 256 (512x512: 32x32 patches, 16x16 after the merge) | 281 | 120 | 9.4 s | "This is a beautifully composed, high-resolution photograph featuring a single, vibrant red apple as the central subject. ..." |
+
+The dialog showed the tokens as they were written ("Reading the picture… 85 of up to 120 tokens") and then
+"Written by Qwen3-VL 8B in 9.4 s. It stopped at the token limit." **Copy**, **Use as prompt** and **Save**
+were exercised (Save keeps the caption in the file's labels: `POST /ps5sd/v1/app/gallery/labels {"caption"}`
+answered the text with its white space made one space, and an empty caption removed the entry); the search
+finds a kept caption and the viewer shows it under the prompt.
+
+A system prompt ("You describe pictures for an image generator…") was tried first and failed on some
+pictures: the model stopped at once (0 tokens, `stop`) on the apple with "Describe this picture.", and wrote
+a link-like line ("://www.google.com/search?q=house+with+red+roof…") on a stylized house. With one plain user
+message the apple, the house and the other five recent gallery images captioned fine; "in English" keeps the
+answer English (without it the house came back in Chinese).
+
+## Qwen3.5 KV cache (2026-12-24)
+
+The 1.17.0 build, **MOSS-Image 4-step (Q4_0)** with Qwen3.5 9B Q4_K_M and its `qwen3.5-tokenizer.json`, FW
+13.60, patch 0112: the linear-attention layers (Qwen35DeltaNet) keep the convolution's last kernel-1 inputs
+and the recurrent state per layer in the cache, alongside the K/V of the attention layers; the prompt runs
+once and a step then computes one token.
+
+| Run | Prompt tokens | New tokens | Time | Text |
+|---|---|---|---|---|
+| POST "Say hi." | 15 | 2 | 3.97 s first after the load, 0.16 s again | "Hi there" |
+| "Describe a cat sitting on a rooftop at sunset." | 22 | 32 | 1.69 s | "The rooftop is a quiet kingdom…" |
+| "Write a detailed paragraph describing a quiet mountain village at dawn." | 24 | 64 | 3.25 s | "As the first pale streaks of dawn bleed…" |
+
+About 19 tokens a second (32 tokens in 1.69 s against 11.3 s without the cache); pool free 4.96 GiB after a
+request.
