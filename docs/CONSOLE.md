@@ -2072,3 +2072,21 @@ computed again for each token, as for Qwen3 and Qwen3-VL. `GET /sdcpp/v1/capabil
 "instruct": true}`. An image still ran with the head loaded: MOSS-Image 4-step at 1024×1024, 4 steps,
 CFG 1, took 33.9 s and completed. The loaded params were 8745.31 MB in all (text encoders 5406.91 MB,
 diffusion model 3173.97 MB, VAE 164.43 MB), so the extra output head fits with the image run.
+
+## KV cache for text generation (2026-12-24)
+
+A 1.14.0 build (patch `0098-llm-kv-cache`) on FW 13.60. Qwen3 and Qwen3-VL text encoders keep the K and V
+of the tokens computed so far (`Attention` reads and writes the runner's cache per layer); the prompt runs
+once and a decode step computes one token at its place in the whole sequence.
+
+| Model | Prompt | Tokens | Before | With the cache |
+|---|---|---|---|---|
+| FLUX.2 Klein 9B (Qwen3-8B Q4_K_M) | "a cat on a roof at sunset" | 25 | 7.65 s | 4.78 s |
+| FLUX.2 Klein 9B (Qwen3-8B Q4_K_M) | "Say hi." | 2 | 3.84 s | 0.23 s |
+| Ideogram 4.6 (Qwen3-VL 8B) | "a cat on a roof at sunset" | 32 | 8.5 s | 4.80 s, then 1.56 s again |
+
+The first run after a model switch also prepares the text encoder (about 2.4 s in the "preparing" stage);
+after that the writing stage itself was 1.1 s for 25 tokens and 1.3 s for 32 (about 20–25 tokens a
+second). The text matched the uncached build: "Say hi." → "Hello!", and the 25-token sentence was the
+same as before with the same settings. Qwen3.5 (MOSS-Image) has no cache yet and runs the whole chat for
+each token, as before.

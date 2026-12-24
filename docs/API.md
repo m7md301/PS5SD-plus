@@ -1097,11 +1097,14 @@ curl http://<console>:7860/sdcpp/v1/txt_gen -H 'Content-Type: application/json' 
   `reason` why not. `instruct` is `false` for a Base model, which is not `available`.
 - A text job saves no file and does not show in the gallery.
 - On the console, Qwen3 4B and Qwen3-VL 4B (Q4_K_M) write about 3 tokens a second while the messages and
-  `max_tokens` together stay under 256 tokens. The whole chat is computed again for each token, so a long one
-  is slower: 1.7 tokens a second at 576 tokens, 0.9 at 1088, 0.5 at 2048
-  ([CONSOLE.md](CONSOLE.md#text-from-the-text-encoder-and-enhance-2026-11-30)). So keep `max_tokens` near
-  what the answer needs. MOSS-Image's Qwen3.5 9B (Q4_K_M) wrote 32 tokens in 11.3 s at 39 prompt tokens,
-  about 3 tokens a second; its output head (Q6_K) stays loaded with the rest of the text encoder.
+  `max_tokens` together stay under 256 tokens. Since 1.14.0 Qwen3 and Qwen3-VL models keep a KV cache of
+  the tokens seen so far: the prompt is computed once and each new token then runs alone, about 20–25
+  tokens a second at 32 tokens ([CONSOLE.md](CONSOLE.md#kv-cache-for-text-generation-2026-12-24)).
+  MOSS-Image's Qwen3.5 9B (Q4_K_M) has no cache yet: the whole chat is computed again for each token, so
+  a long one is slower (1.7 tokens a second at 576 tokens, 0.9 at 1088, 0.5 at 2048;
+  [CONSOLE.md](CONSOLE.md#text-from-the-text-encoder-and-enhance-2026-11-30)), and it wrote 32 tokens in
+  11.3 s at 39 prompt tokens, about 3 tokens a second; its output head (Q6_K) stays loaded with the rest
+  of the text encoder.
 
 ## Hires fix and upscaling
 
