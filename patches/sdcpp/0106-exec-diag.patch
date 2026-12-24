@@ -1,0 +1,97 @@
+diff --git a/src/core/execution_engine.cpp b/src/core/execution_engine.cpp
+--- a/src/core/execution_engine.cpp
++++ b/src/core/execution_engine.cpp
+@@ -465,7 +465,9 @@
+                 }
+             },
+             &before_compute);
++        LOG_INFO("[ps5diag] exec: sched compute start");
+         const auto status = ggml_backend_sched_graph_compute_async(scheduler, graph);
++        LOG_INFO("[ps5diag] exec: sched compute returned %d", static_cast<int>(status));
+         ggml_backend_sched_set_compute_callback(scheduler, nullptr, nullptr);
+ #else
+         on_before_compute();
+@@ -524,12 +526,14 @@
+         }
+         const auto params       = collect_used_param_tensors(graph);
+         const auto& cached_plan = resolve_graph_cut_plan(graph);
++        LOG_INFO("[ps5diag] exec: plan valid=%d has_cuts=%d segs=%zu", cached_plan.valid ? 1 : 0, cached_plan.has_cuts ? 1 : 0, cached_plan.segments.size());
+         auto manager            = manager_;
+         const bool can_segment  = !is_multi_device() && !sd_backend_is_cpu(session_.backend_) &&
+                                   manager != nullptr && manager->segmented_compute_enabled() &&
+                                   cached_plan.valid && cached_plan.has_cuts && cached_plan.segments.size() > 1;
+         // An empty workspace request is a lower bound on the full graph's memory demand.
+         bool segmented = can_segment && (task_.force_segmented || !fits(memory_requests({{session_.backend_, 0}}, 0), params));
++        LOG_INFO("[ps5diag] exec: can_segment=%d segmented=%d force=%d", can_segment ? 1 : 0, segmented ? 1 : 0, task_.force_segmented ? 1 : 0);
+         ComputeWorkspace::Measurement full_measurement;
+         if (!segmented) {
+             full_measurement = measure(graph);
+@@ -547,6 +551,7 @@
+                 segmented = !fits(requests, params);
+             }
+         }
++        LOG_INFO("[ps5diag] exec: measure done buffers=%zu segmented=%d", full_measurement.buffers.size(), segmented ? 1 : 0);
+         ggml_graph_cut::Plan monolithic_plan;
+         if (!segmented) {
+             monolithic_plan.segments.emplace_back();
+@@ -600,10 +605,12 @@
+                 return fail_segment(phase);
+             };
+             session_.cut_cache_.prune(segment.live_cut_names);
++            LOG_INFO("[ps5diag] exec: seg %zu/%zu start", index + 1, plan.segments.size());
+             bindings.reset(segment);
+             if (!bindings.bind_cached_inputs(segment, task_.description.c_str())) {
+                 return fail_segment("input binding");
+             }
++            LOG_INFO("[ps5diag] exec: seg %zu inputs bound", index + 1);
+             ggml_context* segment_context = nullptr;
+             auto segment_graph            = segmented
+                                                 ? ggml_graph_cut::build_segment_graph(graph, segment, &segment_context)
+@@ -639,6 +646,7 @@
+                 last_compute_status_ = GGML_STATUS_ALLOC_FAILED;
+                 return fail_before_run("workspace preparation");
+             }
++            LOG_INFO("[ps5diag] exec: seg %zu workspace prepared", index + 1);
+             const size_t cut_bytes = last ? 0 : session_.cut_cache_.estimate_output_bytes(graph, segment);
+             size_t new_cache_bytes = add_bytes(cut_bytes, session_.cache_.pending_bytes(segment_graph));
+             auto ensure_capacity   = [&]() {
+@@ -660,6 +668,7 @@
+             if (!weights.segment_start(index, ensure_capacity)) {
+                 return fail_before_run("weight preparation");
+             }
++            LOG_INFO("[ps5diag] exec: seg %zu weights started", index + 1);
+             // Preparing weights can execute LoRA graphs and reclaim an idle workspace.
+             if (!session_.workspace_.prepare(measurement)) {
+                 last_compute_status_ = GGML_STATUS_ALLOC_FAILED;
+@@ -668,6 +677,7 @@
+             if (!ensure_capacity()) {
+                 return fail_before_run("workspace capacity check");
+             }
++            LOG_INFO("[ps5diag] exec: seg %zu capacity ok", index + 1);
+             if (!session_.cut_cache_.bind_outputs(cache_outputs)) {
+                 last_compute_status_ = GGML_STATUS_ALLOC_FAILED;
+                 return fail_segment("output cache allocation");
+@@ -679,6 +689,7 @@
+                 last_compute_status_ = GGML_STATUS_ALLOC_FAILED;
+                 return fail_before_run("workspace allocation");
+             }
++            LOG_INFO("[ps5diag] exec: seg %zu allocated", index + 1);
+             for (const auto& size : measurement.buffers) {
+                 track_compute_buffer(size.backend);
+             }
+@@ -689,6 +700,7 @@
+                 return fail_before_run("allocated capacity check");
+             }
+             copy_data_to_backend_tensor(segment_graph);
++            LOG_INFO("[ps5diag] exec: seg %zu inputs copied, computing", index + 1);
+             auto prefetch_requests = memory_requests(measurement.buffers, new_cache_bytes);
+             if (!prefetch_requests.empty()) {
+                 weights.enqueue_next(index, prefetch_requests.front());
+@@ -698,6 +710,7 @@
+             if (!execute_segment(segment_graph, n_threads, [&]() { weights.submit_next(); })) {
+                 return fail_segment("execution");
+             }
++            LOG_INFO("[ps5diag] exec: seg %zu computed", index + 1);
+             auto cache_status = session_.cache_.capture(segment_graph);
+             if (cache_status == GGML_STATUS_SUCCESS) {
+                 cache_status = session_.cut_cache_.capture(graph, segment, task_.description.c_str());
