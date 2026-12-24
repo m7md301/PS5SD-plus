@@ -1,0 +1,20 @@
+diff --git a/src/model/integrations/ideogram4.cpp b/src/model/integrations/ideogram4.cpp
+--- a/src/model/integrations/ideogram4.cpp
++++ b/src/model/integrations/ideogram4.cpp
+@@ -8,11 +8,15 @@
+     const auto& tensor_storage_map = ctx.tensor_storage_map;
+     const auto version             = ctx.version;
+     const auto& weight_manager     = ctx.weight_manager;
++    // PS5SD: with --llm_vision (mmproj) the text encoder also reads images, so the
++    // app can describe a picture with it (sd_llm_generate's images); without it
++    // the vision tower is off as before.
++    const bool has_llm_vision = sd_ctx_params->llm_vision_path != nullptr && sd_ctx_params->llm_vision_path[0] != '\0';
+     result.conditioner             = std::make_shared<LLMEmbedder>(ctx.backends.runtime_backend(SDBackendModule::TE),
+                                                                    tensor_storage_map,
+                                                                    version,
+                                                                    "",
+-                                                                   false,
++                                                                   has_llm_vision,
+                                                                    weight_manager,
+                                                                    tokenizers);
+     result.diffusion               = std::make_shared<Ideogram4::Ideogram4Runner>(ctx.backends.runtime_backend(SDBackendModule::DIFFUSION),
