@@ -2081,7 +2081,7 @@ once and a decode step computes one token at its place in the whole sequence.
 
 | Model | Prompt | Tokens | Before | With the cache |
 |---|---|---|---|---|
-| FLUX.2 Klein 9B (Qwen3-8B Q4_K_M) | "a cat on a roof at sunset" | 25 | 7.65 s | 4.78 s |
+| FLUX.2 Klein 9B (Qwen3-8B Q4_K_M) | "a cat on a roof at sunset" | 25 | 7.65 s | 4.78 s, then 1.45 s again (28 tokens) |
 | FLUX.2 Klein 9B (Qwen3-8B Q4_K_M) | "Say hi." | 2 | 3.84 s | 0.23 s |
 | Ideogram 4.6 (Qwen3-VL 8B) | "a cat on a roof at sunset" | 32 | 8.5 s | 4.80 s, then 1.56 s again |
 
