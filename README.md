@@ -12,8 +12,8 @@
 > Changes in this fork: Ideogram 4.6 Dev reference-image editing (backport of stable-diffusion.cpp's
 > Ideogram 4.6 support), the PS5SD plus name and icon, the Cosmic Deep Space (dark) and Starlight Nebula
 > (light) web themes, a web UI reconnect fix when the phone sleeps, `Enhance` (and `/sdcpp/v1/txt_gen`) on
-> Ideogram 4.6's Qwen3-VL 8B text encoder through its own `output.weight` head, and `http(s)` URLs accepted
-> wherever the API takes a base64 image. The rest is upstream PS5SD at 1.12.1.
+> Ideogram 4.6's Qwen3-VL 8B and MOSS-Image's Qwen3.5 9B text encoders (their own `output.weight` heads, and
+> Qwen3.5's `tokenizer.json`), and `http(s)` URLs accepted wherever the API takes a base64 image. The rest is upstream PS5SD at 1.12.1.
 
 # PS5SD
 
