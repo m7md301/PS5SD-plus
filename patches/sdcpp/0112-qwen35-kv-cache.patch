@@ -1,0 +1,77 @@
+--- a/src/model/te/llm.hpp
++++ b/src/model/te/llm.hpp
+@@ -1481,15 +1481,29 @@
+             GGML_ASSERT(x->ne[2] == 1);
+             auto linear        = [&](const char* name) { return std::dynamic_pointer_cast<Linear>(blocks[name])->forward(ctx, x); };
+             auto qkv           = linear("in_proj_qkv");
+-            auto padded        = ggml_pad_ext(c, qkv, 0, 0, kernel - 1, 0, 0, 0, 0, 0);
+-            ggml_tensor* mixed = nullptr;
+-            // Causal depthwise convolution, with zero state for every independent prompt.
++            // PS5SD: the cache of text generation (src/llm_generate.cpp). A chunk after the first takes
++            // the convolution's last kernel-1 inputs and the recurrent state from the cache, and leaves
++            // its own there: the prompt runs once and a step then computes one token.
++            const bool  cache = ctx->llm_kv_cache_prefix != nullptr && ctx->llm_kv_cache_layer >= 0;
++            std::string cache_name;
++            if (cache) {
++                cache_name = std::string(ctx->llm_kv_cache_prefix) + "." + std::to_string(ctx->llm_kv_cache_layer) + ".dn";
++            }
++            ggml_tensor* conv_past = cache ? ctx->load_cache_tensor(cache_name + ".conv") : nullptr;
++            auto         padded    = conv_past != nullptr ? ggml_concat(c, conv_past, qkv, 1)
++                                                          : ggml_pad_ext(c, qkv, 0, 0, kernel - 1, 0, 0, 0, 0, 0);
++            ggml_tensor* mixed     = nullptr;
++            // Causal depthwise convolution; the state is zero for the first chunk of a prompt.
+             for (int i = 0; i < kernel; ++i) {
+                 auto w    = ggml_cont(c, ggml_view_2d(c, params["conv1d.weight"], 1, conv_dim, kernel * sizeof(float), i * sizeof(float)));
+                 w         = ggml_reshape_1d(c, w, conv_dim);
+                 auto part = ggml_mul(c, ggml_ext_slice(ctx, padded, 1, i, i + n), w);
+                 mixed     = mixed ? ggml_add(c, mixed, part) : part;
+             }
++            if (cache) {
++                ctx->persist_cache_tensor(cache_name + ".conv",
++                                          ggml_cont(c, ggml_ext_slice(ctx, padded, 1, n, n + kernel - 1)));
++            }
+             mixed      = ggml_silu(c, mixed);
+             auto heads = [&](int start, int count) {
+                 auto h = ggml_ext_slice(ctx, mixed, 0, start, start + head_dim * count);
+@@ -1514,9 +1528,19 @@
+             auto a     = gguf_layout ? params["A"] : ggml_neg(c, ggml_exp(c, params["A_log"]));
+             decay      = ggml_mul(c, decay, a);
+             decay      = ggml_reshape_4d(c, decay, 1, value_heads, n, 1);
+-            auto state = ggml_ext_zeros(ctx, head_dim, head_dim, value_heads, 1);
+-            auto out   = ggml_gated_delta_net(c, q, k, v, decay, beta, state, 1);
+-            out        = ggml_view_3d(c, out, head_dim, value_heads, n, head_dim * sizeof(float), head_dim * value_heads * sizeof(float), 0);
++            auto state = cache ? ctx->load_cache_tensor(cache_name + ".state") : nullptr;
++            if (state == nullptr) {
++                state = ggml_ext_zeros(ctx, head_dim, head_dim, value_heads, 1);
++            }
++            auto out_all = ggml_gated_delta_net(c, q, k, v, decay, beta, state, 1);
++            if (cache) {
++                // K == 1: the rows after the n attention scores are the final state, [S_v, S_v, H].
++                ggml_tensor* last = ggml_view_2d(c, out_all, head_dim * value_heads, head_dim, out_all->nb[1],
++                                                 n * out_all->nb[1]);
++                last              = ggml_reshape_4d(c, ggml_cont(c, last), head_dim, head_dim, value_heads, 1);
++                ctx->persist_cache_tensor(cache_name + ".state", last);
++            }
++            auto out = ggml_view_3d(c, out_all, head_dim, value_heads, n, head_dim * sizeof(float), head_dim * value_heads * sizeof(float), 0);
+             out        = std::dynamic_pointer_cast<LLMRMSNorm>(blocks["norm"])->forward(ctx, out);
+             auto z     = ggml_reshape_3d(c, linear("in_proj_z"), head_dim, value_heads, n);
+             out        = ggml_swiglu_split(c, z, out);
+--- a/src/llm_generate.cpp
++++ b/src/llm_generate.cpp
+@@ -557,11 +557,12 @@
+                 sd->reset_cancel_flag();
+                 LOG_INFO("llm text: %s, %d prompt tokens, at most %d new, input %s %d", info.name, result->prompt_tokens,
+                          max_tokens, fixed > 0 ? "fixed at" : "growing from", fixed > 0 ? fixed : result->prompt_tokens);
+-                // PS5SD: a KV cache (patches 0098) keeps the K and V of the tokens seen so
+-                // far, so the prompt runs once and a step then computes one token. Qwen3.5's
+-                // hybrid layers have no cache yet and still run the whole sequence each step.
++                // PS5SD: a KV cache (patches 0098, 0112) keeps the K and V of the tokens seen
++                // so far (and Qwen3.5's convolution and recurrent states), so the prompt runs
++                // once and a step then computes one token.
+                 const bool use_kv_cache = target.llm->config.arch == LLM::LLMArch::QWEN3 ||
+-                                          target.llm->config.arch == LLM::LLMArch::QWEN3_VL;
++                                          target.llm->config.arch == LLM::LLMArch::QWEN3_VL ||
++                                          target.llm->config.arch == LLM::LLMArch::QWEN3_5;
+                 if (use_kv_cache) {
+                     target.llm->kv_cache_begin();
+                 }

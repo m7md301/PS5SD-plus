@@ -1848,7 +1848,10 @@ class MockGallery:
             if not any(x["name"] == name for x in self.items):
                 return 404, {"error": {"code": "not_found", "message": "no file " + name + " in the gallery"}}, {}
             old = self.labels.get(name, {"title": "", "tags": [], "fav": False, "caption": ""})
-            title, tags, fav, caption = old["title"], old["tags"], old["fav"], old.get("caption", "")
+            title = old.get("title", "")
+            tags = old.get("tags", [])
+            fav = old.get("fav", False)
+            caption = old.get("caption", "")
             if "title" in j or "tags" in j or (not j.keys() & {"fav", "caption"}):
                 title = str(j.get("title", "")).strip()
                 tags = [str(t).strip().lstrip("#").strip() for t in j.get("tags", []) if str(t).strip()]

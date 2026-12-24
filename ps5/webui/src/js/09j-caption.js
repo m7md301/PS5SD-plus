@@ -4,10 +4,9 @@
   // /sdcpp/v1/capabilities says text_generation.llm.vision. The text can be copied, put into the prompt
   // box, or kept with the file in its metadata, like its name and tags are kept
   // (POST /ps5sd/v1/app/gallery/labels {"caption"}).
-  var CAP_SYSTEM = 'You describe pictures for an image generator. Say what is in the picture: the subject ' +
-    'and what it does, the setting, the style or medium, the light, the colours and the composition. ' +
-    'Describe only what can be seen. Answer with the description alone, in one paragraph.';
-  var CAP_ASK = 'Describe this picture.';
+  // A plain user message: a system prompt ("You describe pictures for an image generator...") made the
+  // model stop at once on some pictures and write a link on others (docs/CONSOLE.md, 2026-12-24).
+  var CAP_ASK = 'Describe this image in detail, in English. Do not include any links.';
   var CAP_TOKENS = 120;
   var CAP_MAX = 1000;
   var cap = {
@@ -80,7 +79,7 @@
     $('cap-stop').disabled = cap.stop;
     $('cap-copy').disabled = !t;
     $('cap-prompt').disabled = !t || run;
-    $('cap-save').disabled = !t || run || t === cap.saved;
+    $('cap-save').disabled = run || t === cap.saved || (!t && !cap.saved);
     if (run) {
       text($('cap-state'), cap.stop ? 'Stopping…'
         : cap.queued ? 'The caption waits for the job that runs…'
@@ -124,7 +123,7 @@
     cap.note = '';
     capDraw();
     req('POST', '/sdcpp/v1/txt_gen', {
-      messages: [{ role: 'system', content: CAP_SYSTEM }, { role: 'user', content: CAP_ASK }],
+      messages: [{ role: 'user', content: CAP_ASK }],
       max_tokens: cap.total,
       image: dataUrl
     }, function (code, data) {
@@ -195,7 +194,7 @@
   function capDone(result) {
     capEnd();
     var out = String(result.text || '').replace(/[\s\S]*?<\/think>/g, '').replace(/\s+/g, ' ');
-    out = trimmed(out);
+    out = trimmed(out.replace(/^[\s:：,，.。;；-]+/, ''));
     if (out.length > CAP_MAX) out = trimmed(out.substring(0, CAP_MAX));
     if (!out) { toast('The model wrote no caption.', 5000); return; }
     $('cap-text').value = out;
@@ -238,7 +237,7 @@
     var it = cap.item;
     if (!it) return;
     var t = trimmed($('cap-text').value.replace(/\s+/g, ' '));
-    if (!t) return;
+    if (!t && !cap.saved) return;
     $('cap-save').disabled = true;
     req('POST', APP + '/gallery/labels', { name: it.name, caption: t }, function (code, data) {
       if (!cap.item || cap.item !== it) return;
@@ -250,11 +249,11 @@
       }
       labelItem(it);
       cap.saved = it.caption || '';
-      cap.note = 'Saved with the file.';
+      cap.note = cap.saved ? 'Saved with the file.' : 'Caption cleared.';
       capDraw();
       drawGallery();
       if (st.lb >= 0 && lbItem() === it) drawLbInfo(it);
-      toast('The caption is saved with the file.');
+      toast(cap.saved ? 'The caption is saved with the file.' : 'The caption is cleared.');
     }, 30000);
   }
 
