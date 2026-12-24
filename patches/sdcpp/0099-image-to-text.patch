@@ -1,0 +1,382 @@
+diff --git a/include/stable-diffusion.h b/include/stable-diffusion.h
+--- a/include/stable-diffusion.h
++++ b/include/stable-diffusion.h
+@@ -740,7 +740,8 @@
+ // (src/llm_generate.cpp): Qwen3 and Qwen3-VL whose output head is tied to the
+ // token embedding. These are the weights the model has loaded for its prompts,
+ // so writing text needs no more memory for weights, only a compute buffer.
+-// Text only: no image input yet.
++// With vision weights (--llm_vision) a Qwen3-VL encoder can also read an image:
++// the images of the request go into the first user message.
+ enum sd_llm_status_t {
+     SD_LLM_OK = 0,
+     SD_LLM_NO_LLM,            // no text encoder, or one that is not an LLM (CLIP, T5)
+@@ -777,6 +778,11 @@
+     bool grow_input;
+     sd_llm_text_cb_t on_text;  // optional
+     void* on_text_data;
++    // PS5SD: images for the first user message (Qwen3-VL with vision weights,
++    // --llm_vision). Interleaved RGB or RGBA (sd_image_t); NULL and 0 for text
++    // only. An image needs the loaded model's vision tower.
++    const sd_image_t* images;
++    int image_count;
+ } sd_llm_generate_params_t;
+ 
+ typedef struct {
+diff --git a/src/model/te/llm.hpp b/src/model/te/llm.hpp
+--- a/src/model/te/llm.hpp
++++ b/src/model/te/llm.hpp
+@@ -2258,6 +2258,7 @@
+         ggml_tensor* own_output_head_  = nullptr;  // PS5SD: own_output_head()
+         bool own_output_head_checked_  = false;
+         std::string kv_cache_prefix_;  // PS5SD: KV cache prefix of text generation, "" when off
++        int last_position_ = -1;    // PS5SD: last absolute position build_graph used
+ 
+         static ggml_tensor* process_image_common(GGMLRunnerContext* runner_ctx,
+                                                  ggml_tensor* image,
+@@ -2679,6 +2680,7 @@
+                                                  return_all_hidden_states);
+ 
+             ggml_build_forward_expand(gf, hidden_states);
++            last_position_ = n_tokens > 0 ? input_pos_vec[static_cast<size_t>(n_tokens - 1)] : -1;
+ 
+             return gf;
+         }
+@@ -2763,48 +2765,59 @@
+             free_cache_ctx_and_buffer();
+         }
+ 
++        // PS5SD: the last absolute position the last build_graph() used (its first
++        // axis); for the next token after a chunk it is one more.
++        int last_position() const { return last_position_; }
++
+         // The logits of the chunk's last token, with the KV cache of the tokens
+         // before it. start_pos is the chunk's first absolute position. A chunk of
+         // one token (the usual step) runs that token alone: it attends to every
+         // key in the cache and its position is its place in the whole sequence.
++        // An image chunk (image_embeds not empty) takes its mrope positions from
++        // image_grids: start_pos and the position ids are not used then.
+         sd::Tensor<float> compute_logits_cached(const int n_threads,
+                                                 const sd::Tensor<int32_t>& input_ids,
+-                                                int start_pos) {
++                                                int start_pos,
++                                                const ImageEmbeds& image_embeds                 = {},
++                                                const DeepStackImageEmbeds& deepstack_embeds    = {},
++                                                const std::vector<ImageGrid>& image_grids       = {}) {
+             ggml_tensor* head = own_output_head();
+             if (head == nullptr) {
+                 head = tied_output_head();
+             }
+             const int64_t n_tokens = input_ids.numel();
+-            if (head == nullptr || n_tokens <= 0 || start_pos < 0) {
++            if (head == nullptr || n_tokens <= 0 || (image_embeds.empty() && start_pos < 0)) {
+                 return {};
+             }
+             std::vector<int32_t> pos_vec;
+-            if (config.arch == LLMArch::QWEN3_VL) {
+-                // Text-only positions of mrope: the three axes share the position,
+-                // the fourth stays 0 (as build_graph fills them without images).
+-                pos_vec.resize(static_cast<size_t>(n_tokens) * 4);
+-                for (int64_t i = 0; i < n_tokens; ++i) {
+-                    const int32_t p            = static_cast<int32_t>(start_pos) + static_cast<int32_t>(i);
+-                    pos_vec[i]                 = p;
+-                    pos_vec[n_tokens + i]      = p;
+-                    pos_vec[2 * n_tokens + i]  = p;
+-                    pos_vec[3 * n_tokens + i]  = 0;
+-                }
+-            } else {
+-                pos_vec.resize(static_cast<size_t>(n_tokens));
+-                for (int64_t i = 0; i < n_tokens; ++i) {
+-                    pos_vec[i] = static_cast<int32_t>(start_pos) + static_cast<int32_t>(i);
++            if (image_embeds.empty()) {
++                if (config.arch == LLMArch::QWEN3_VL) {
++                    // Text-only positions of mrope: the three axes share the position,
++                    // the fourth stays 0 (as build_graph fills them without images).
++                    pos_vec.resize(static_cast<size_t>(n_tokens) * 4);
++                    for (int64_t i = 0; i < n_tokens; ++i) {
++                        const int32_t p            = static_cast<int32_t>(start_pos) + static_cast<int32_t>(i);
++                        pos_vec[i]                 = p;
++                        pos_vec[n_tokens + i]      = p;
++                        pos_vec[2 * n_tokens + i]  = p;
++                        pos_vec[3 * n_tokens + i]  = 0;
++                    }
++                } else {
++                    pos_vec.resize(static_cast<size_t>(n_tokens));
++                    for (int64_t i = 0; i < n_tokens; ++i) {
++                        pos_vec[i] = static_cast<int32_t>(start_pos) + static_cast<int32_t>(i);
++                    }
+                 }
+             }
+             const sd::Tensor<int32_t> position_ids = sd::Tensor<int32_t>::from_vector(pos_vec);
+             sd::Tensor<float> attention_mask;
+-            if (n_tokens == 1) {
++            if (image_embeds.empty() && n_tokens == 1) {
+                 // The cache holds every earlier key: the new token sees all of them.
+                 attention_mask = sd::Tensor<float>::zeros({ static_cast<int64_t>(start_pos) + 1, 1 });
+             }
+             int32_t index  = static_cast<int32_t>(n_tokens - 1);
+             auto get_graph = [&]() -> ggml_cgraph* {
+-                ggml_cgraph* gf = build_graph(input_ids, attention_mask, {}, {}, {}, {}, false, position_ids);
++                ggml_cgraph* gf = build_graph(input_ids, attention_mask, image_embeds, deepstack_embeds, image_grids, {}, false, position_ids);
+                 ggml_tensor* h  = ggml_graph_node(gf, -1);  // [hidden_size, n_tokens, 1]
+                 h               = ggml_reshape_2d(compute_ctx, h, h->ne[0], h->ne[1] * h->ne[2]);
+                 ggml_tensor* at = ggml_new_tensor_1d(compute_ctx, GGML_TYPE_I32, 1);
+diff --git a/src/llm_generate.cpp b/src/llm_generate.cpp
+--- a/src/llm_generate.cpp
++++ b/src/llm_generate.cpp
+@@ -33,6 +33,7 @@
+ #include "core/util.h"
+ #include "model.h"
+ #include "pipeline/diffusion_engine.h"
++#include "pipeline/generation.h"
+ #include "tokenizers/bpe_tokenizer.h"
+ #include "tokenizers/hf_tokenizer.h"
+ 
+@@ -412,12 +413,51 @@
+                     fail(result, info.status, info.reason);
+                     return info.status;
+                 }
++                const sd_image_t* images = p.images;
++                const int image_count    = images != nullptr ? p.image_count : 0;
++                if (image_count < 0 || image_count > 4) {
++                    fail(result, SD_LLM_INVALID_ARGUMENT, "image_count is 0 to 4");
++                    return result->status;
++                }
++                if (image_count > 0) {
++                    if (target.llm->config.arch != LLM::LLMArch::QWEN3_VL) {
++                        fail(result, SD_LLM_UNSUPPORTED, "only a Qwen3-VL text encoder reads images here");
++                        return result->status;
++                    }
++                    if (!target.llm->enable_vision) {
++                        fail(result, SD_LLM_UNSUPPORTED,
++                             "the loaded text encoder has no vision weights (start it with --llm_vision mmproj-....gguf)");
++                        return result->status;
++                    }
++                }
+ 
+                 std::vector<std::pair<std::string, std::string>> messages;
+                 for (int i = 0; i < p.message_count; ++i) {
+                     messages.emplace_back(p.messages[i].role, p.messages[i].content);
+                 }
+-                const std::string prompt = chat_prompt(messages, info.think_block);
++                std::string prompt;
++                if (image_count == 0) {
++                    prompt = chat_prompt(messages, info.think_block);
++                } else {
++                    // PS5SD: the images go at the start of the first user message, the
++                    // way Qwen3-VL's chat template places them (an <|image_pad|> token
++                    // each, replaced by the vision tower's tokens for the model).
++                    bool placed = false;
++                    for (const auto& m : messages) {
++                        prompt += "<|im_start|>" + m.first + "\n";
++                        if (m.first == "user" && !placed) {
++                            for (int i = 0; i < image_count; ++i) {
++                                prompt += "<|vision_start|><|image_pad|><|vision_end|>";
++                            }
++                            placed = true;
++                        }
++                        prompt += m.second + "<|im_end|>\n";
++                    }
++                    prompt += "<|im_start|>assistant\n";
++                    if (info.think_block) {
++                        prompt += "\n\n\n\n";
++                    }
++                }
+                 std::vector<int> prompt_ids;
+                 std::string error;
+                 const bool encoded = target.tokenizer != nullptr
+@@ -427,7 +467,82 @@
+                     fail(result, SD_LLM_INVALID_ARGUMENT, "the messages cannot be tokenized" + (error.empty() ? "" : ": " + error));
+                     return result->status;
+                 }
+-                result->prompt_tokens = static_cast<int>(prompt_ids.size());
++                // PS5SD: the images of the request (Qwen3-VL with vision weights). The
++                // vision tower makes the embeddings of each image; the tokens replace its
++                // <|image_pad|> placeholder in the prompt, and the grid feeds mrope.
++                std::vector<std::pair<int, sd::Tensor<float>>> image_embeds;
++                LLM::DeepStackImageEmbeds deepstack_image_embeds;
++                std::vector<LLM::ImageGrid> image_grids;
++                int image_tokens = 0;
++                if (image_count > 0) {
++                    if (target.tokenizer == nullptr) {
++                        fail(result, SD_LLM_UNSUPPORTED, "the tokenizer of the text encoder cannot place the image");
++                        return result->status;
++                    }
++                    const std::string placeholder = "<|image_pad|>";
++                    const int patch               = target.llm->config.vision.patch_size;
++                    const int factor              = patch * target.llm->config.vision.spatial_merge_size;
++                    size_t search                 = 0;
++                    for (int i = 0; i < image_count; ++i) {
++                        const sd_image_t& img = images[i];
++                        if (img.data == nullptr || img.width == 0 || img.height == 0 || img.channel == 0) {
++                            fail(result, SD_LLM_INVALID_ARGUMENT, "image " + std::to_string(i) + " is empty");
++                            return result->status;
++                        }
++                        const size_t marker = prompt.find(placeholder, search);
++                        if (marker == std::string::npos) {
++                            fail(result, SD_LLM_INVALID_ARGUMENT, "the prompt has no place for image " + std::to_string(i));
++                            return result->status;
++                        }
++                        sd::Tensor<float> rgb = sd::pipeline::ensure_image_tensor_channels(sd_image_to_tensor(img), 3);
++                        // The vision tower wants sides of patch*merge: about 512x512 pixels in all.
++                        const int64_t src_w    = rgb.shape()[0];
++                        const int64_t src_h    = rgb.shape()[1];
++                        double scale           = std::sqrt((512.0 * 512.0) / (static_cast<double>(src_w) * src_h));
++                        if (scale > 1.0) {
++                            scale = 1.0;
++                        }
++                        int64_t w_bar = std::max<int64_t>(factor, static_cast<int64_t>(std::round(src_w * scale / factor)) * factor);
++                        int64_t h_bar = std::max<int64_t>(factor, static_cast<int64_t>(std::round(src_h * scale / factor)) * factor);
++                        while ((w_bar / factor) * (h_bar / factor) > 1024 && (w_bar > factor || h_bar > factor)) {
++                            if (w_bar >= h_bar && w_bar > factor) {
++                                w_bar -= factor;
++                            } else if (h_bar > factor) {
++                                h_bar -= factor;
++                            }
++                        }
++                        if (w_bar != src_w || h_bar != src_h) {
++                            rgb = sd::ops::interpolate(rgb, { w_bar, h_bar, 3, 1 });
++                        }
++                        for (int64_t k = 0; k < rgb.numel(); ++k) {
++                            rgb[k] = std::clamp(rgb[k], 0.f, 1.f) * 2.f - 1.f;
++                        }
++                        std::vector<sd::Tensor<float>> outputs = target.llm->encode_image_outputs(sd->n_threads, rgb, false);
++                        if (outputs.empty() || outputs[0].shape().size() < 2) {
++                            fail(result, SD_LLM_FAILED, "the vision tower could not encode image " + std::to_string(i));
++                            return result->status;
++                        }
++                        std::vector<int> prefix_ids;
++                        std::string prefix_error;
++                        if (!target.tokenizer->encode(prompt.substr(0, marker), prefix_ids, nullptr, &prefix_error)) {
++                            fail(result, SD_LLM_FAILED, "the prompt before image " + std::to_string(i) + " cannot be tokenized");
++                            return result->status;
++                        }
++                        const int index = static_cast<int>(prefix_ids.size()) + image_tokens;
++                        const int count = static_cast<int>(outputs[0].shape()[1]);
++                        if (deepstack_image_embeds.size() < outputs.size() - 1) {
++                            deepstack_image_embeds.resize(outputs.size() - 1);
++                        }
++                        image_embeds.emplace_back(index, std::move(outputs[0]));
++                        for (size_t layer = 1; layer < outputs.size(); ++layer) {
++                            deepstack_image_embeds[layer - 1].emplace_back(index, std::move(outputs[layer]));
++                        }
++                        image_grids.push_back({ index, count, static_cast<int>(h_bar / patch), static_cast<int>(w_bar / patch) });
++                        image_tokens += count - 1;
++                        search       = marker + placeholder.size();
++                    }
++                }
++                result->prompt_tokens = static_cast<int>(prompt_ids.size()) + image_tokens;
+                 const int max_tokens  = p.max_tokens;
+                 const int fixed       = p.grow_input ? 0 : fixed_input_length(result->prompt_tokens, max_tokens);
+                 if (result->prompt_tokens + max_tokens > k_max_input_length || fixed > k_max_input_length) {
+@@ -463,6 +578,7 @@
+                 const auto started          = std::chrono::steady_clock::now();
+                 enum sd_llm_status_t status = SD_LLM_OK;
+                 result->finish_reason       = "length";
++                int next_position           = -1;
+                 for (int n = 0; n < max_tokens; ++n) {
+                     if (sd->get_cancel_flag() == SD_CANCEL_ALL) {
+                         status = SD_LLM_CANCELLED;
+@@ -473,17 +589,26 @@
+                         // The prompt runs once; after that a step computes only the token
+                         // that the last step sampled, with the K/V cache of the ones before.
+                         std::vector<int32_t> input;
+-                        int start_pos = 0;
+                         if (n == 0) {
+                             input.assign(prompt_ids.begin(), prompt_ids.end());
++                            result->input_length = static_cast<int>(input.size());
++                            lg                   = target.llm->compute_logits_cached(sd->n_threads,
++                                                                                     sd::Tensor<int32_t>::from_vector(input),
++                                                                                     0,
++                                                                                     image_embeds,
++                                                                                     deepstack_image_embeds,
++                                                                                     image_grids);
+                         } else {
+                             input.push_back(sequence.back());
+-                            start_pos = static_cast<int>(sequence.size()) - 1;
++                            const int start_pos = next_position >= 0 ? next_position : static_cast<int>(sequence.size()) - 1;
++                            result->input_length = static_cast<int>(input.size());
++                            lg                   = target.llm->compute_logits_cached(sd->n_threads,
++                                                                                     sd::Tensor<int32_t>::from_vector(input),
++                                                                                     start_pos);
++                        }
++                        if (!lg.empty()) {
++                            next_position = target.llm->last_position() + 1;
+                         }
+-                        result->input_length = static_cast<int>(input.size());
+-                        lg = target.llm->compute_logits_cached(sd->n_threads,
+-                                                               sd::Tensor<int32_t>::from_vector(input),
+-                                                               start_pos);
+                     } else {
+                         std::vector<int32_t> input = sequence;
+                         if (fixed > 0) {
+diff --git a/examples/server/async_jobs.h b/examples/server/async_jobs.h
+--- a/examples/server/async_jobs.h
++++ b/examples/server/async_jobs.h
+@@ -49,12 +49,20 @@
+ 
+ // PS5SD: a txt_gen job: chat messages for sd_llm_generate(). The route checks
+ // the limits (k_txt_gen_*).
++struct TxtGenImage {
++    int width   = 0;
++    int height  = 0;
++    int channel = 0;
++    std::vector<uint8_t> data;  // interleaved RGB or RGBA
++};
++
+ struct TxtGenJobRequest {
+     std::vector<std::pair<std::string, std::string>> messages;  // role, content
+     int max_tokens    = 200;
+     float temperature = 0.7f;
+     float top_p       = 0.8f;
+     int64_t seed      = -1;
++    std::vector<TxtGenImage> images;  // PS5SD: images for the first user message
+ };
+ 
+ constexpr int k_txt_gen_max_characters = 8000;  // all contents together, in UTF-8 characters
+diff --git a/examples/server/async_jobs.cpp b/examples/server/async_jobs.cpp
+--- a/examples/server/async_jobs.cpp
++++ b/examples/server/async_jobs.cpp
+@@ -685,6 +685,14 @@
+     params.temperature   = job.txt_gen.temperature;
+     params.top_p         = job.txt_gen.top_p;
+     params.seed          = job.txt_gen.seed;
++    std::vector<sd_image_t> image_args;
++    for (auto& image : job.txt_gen.images) {
++        image_args.push_back({ static_cast<uint32_t>(image.width), static_cast<uint32_t>(image.height), static_cast<uint32_t>(image.channel), image.data.data() });
++    }
++    if (!image_args.empty()) {
++        params.images      = image_args.data();
++        params.image_count = static_cast<int>(image_args.size());
++    }
+     TxtGenProgress progress{&job};
+     params.on_text       = txt_gen_on_text;
+     params.on_text_data  = &progress;
+diff --git a/examples/server/routes_sdcpp.cpp b/examples/server/routes_sdcpp.cpp
+--- a/examples/server/routes_sdcpp.cpp
++++ b/examples/server/routes_sdcpp.cpp
+@@ -527,6 +527,24 @@
+         }
+         request.seed = body["seed"].get<int64_t>();
+     }
++    if (body.contains("image") && !body["image"].is_null()) {
++        if (!body["image"].is_string()) {
++            error = "image is the base64 of a picture (PNG or JPEG)";
++            return false;
++        }
++        SDImageOwner decoded;
++        if (!decode_base64_image(body["image"].get<std::string>(), 3, 0, 0, decoded) || decoded.get().data == nullptr) {
++            error = "image could not be read";
++            return false;
++        }
++        const sd_image_t img = decoded.get();
++        TxtGenImage stored;
++        stored.width   = static_cast<int>(img.width);
++        stored.height  = static_cast<int>(img.height);
++        stored.channel = static_cast<int>(img.channel);
++        stored.data.assign(img.data, img.data + static_cast<size_t>(img.width) * img.height * img.channel);
++        request.images.push_back(std::move(stored));
++    }
+     return true;
+ }
+ 
