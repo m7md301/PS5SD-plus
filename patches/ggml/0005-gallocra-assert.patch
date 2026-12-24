@@ -1,0 +1,17 @@
+diff --git a/src/ggml-alloc.c b/src/ggml-alloc.c
+--- a/src/ggml-alloc.c
++++ b/src/ggml-alloc.c
+@@ -643,6 +643,13 @@
+ }
+ 
+ static void ggml_gallocr_allocate_node(ggml_gallocr_t galloc, struct ggml_tensor * node, int buffer_id) {
++    if (buffer_id < 0) {
++        fprintf(stderr, "[ps5diag] ga: buffer_id<0 leaf/node name='%s' op=%d flags=%d view_src='%s' data=%p buffer=%p n_dims=%d ne=[%lld,%lld,%lld,%lld]\n",
++                node->name, (int) node->op, (int) node->flags, node->view_src ? node->view_src->name : "(none)",
++                node->data, node->buffer, ggml_n_dims(node),
++                (long long) node->ne[0], (long long) node->ne[1], (long long) node->ne[2], (long long) node->ne[3]);
++        fflush(stderr);
++    }
+     GGML_ASSERT(buffer_id >= 0);
+     if (ggml_gallocr_is_skipped(galloc, node)) {
+         return;
