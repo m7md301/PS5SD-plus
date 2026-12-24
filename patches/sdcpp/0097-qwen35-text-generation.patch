@@ -121,7 +121,16 @@ diff --git a/src/llm_generate.cpp b/src/llm_generate.cpp
                  std::vector<std::pair<std::string, std::string>> messages;
                  for (int i = 0; i < p.message_count; ++i) {
                      messages.emplace_back(p.messages[i].role, p.messages[i].content);
-@@ -405,6 +427,8 @@
+@@ -400,11 +422,16 @@
+                 const std::string prompt = chat_prompt(messages, info.think_block);
+                 std::vector<int> prompt_ids;
+                 std::string error;
+-                if (!target.tokenizer->encode(prompt, prompt_ids, nullptr, &error) || prompt_ids.empty()) {
++                const bool encoded = target.tokenizer != nullptr
++                                         ? target.tokenizer->encode(prompt, prompt_ids, nullptr, &error)
++                                         : target.hf_tokenizer->encode(prompt, prompt_ids, nullptr, &error);
++                if (!encoded || prompt_ids.empty()) {
+                     fail(result, SD_LLM_INVALID_ARGUMENT, "the messages cannot be tokenized" + (error.empty() ? "" : ": " + error));
                      return result->status;
                  }
                  result->prompt_tokens = static_cast<int>(prompt_ids.size());
@@ -130,7 +139,7 @@ diff --git a/src/llm_generate.cpp b/src/llm_generate.cpp
                  const int max_tokens  = p.max_tokens;
                  const int fixed       = p.grow_input ? 0 : fixed_input_length(result->prompt_tokens, max_tokens);
                  if (result->prompt_tokens + max_tokens > k_max_input_length || fixed > k_max_input_length) {
-@@ -446,6 +470,7 @@
+@@ -446,6 +473,7 @@
                          input.resize(static_cast<size_t>(fixed), target.end_of_text);
                      }
                      result->input_length       = static_cast<int>(input.size());
@@ -138,7 +147,7 @@ diff --git a/src/llm_generate.cpp b/src/llm_generate.cpp
                      const sd::Tensor<float> lg = target.llm->compute_logits(sd->n_threads,
                                                                              sd::Tensor<int32_t>::from_vector(input),
                                                                              static_cast<int>(sequence.size()) - 1);
-@@ -461,14 +486,20 @@
+@@ -461,14 +489,20 @@
                          status = result->status;
                          break;
                      }
