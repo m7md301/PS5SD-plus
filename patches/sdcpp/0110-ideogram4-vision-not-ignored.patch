@@ -1,0 +1,16 @@
+diff --git a/src/pipeline/diffusion_engine.cpp b/src/pipeline/diffusion_engine.cpp
+--- a/src/pipeline/diffusion_engine.cpp
++++ b/src/pipeline/diffusion_engine.cpp
+@@ -1355,7 +1355,11 @@
+     }
+     if (sd_version_is_ideogram4(version)) {
+         ignore_tensors.insert("text_encoders.llm.lm_head.");
+-        ignore_tensors.insert("text_encoders.llm.visual.");
++        // PS5SD: with --llm_vision the vision tower is loaded and used (image to
++        // text); without that file its weights stay ignored as before.
++        if (strlen(SAFE_STR(sd_ctx_params->llm_vision_path)) == 0) {
++            ignore_tensors.insert("text_encoders.llm.visual.");
++        }
+         ignore_tensors.insert("text_encoders.llm.vision_model.");
+         ignore_tensors.insert("text_encoders.llm.tokenizer_json");
+     }
