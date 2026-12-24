@@ -1,0 +1,74 @@
+diff --git a/src/model/te/llm.hpp b/src/model/te/llm.hpp
+--- a/src/model/te/llm.hpp
++++ b/src/model/te/llm.hpp
+@@ -1398,6 +1398,7 @@
+             auto merger      = std::dynamic_pointer_cast<VisionPatchMerger>(blocks["merger"]);
+ 
+             auto x = patch_embed->forward(ctx, pixel_values);
++            LOG_INFO("[ps5diag] vision: patch embed done");
+             sd::ggml_graph_cut::mark_graph_cut(x, "llm.vision.prelude", "x");
+             if (pos_embeds != nullptr) {
+                 x = ggml_add(ctx->ggml_ctx, x, pos_embeds);
+@@ -1418,6 +1419,7 @@
+                     mask = nullptr;
+                 }
+                 x                 = block->forward(ctx, x, pe, mask);
++                LOG_INFO("[ps5diag] vision: block %d done", i);
+                 auto deepstack_it = std::find(deepstack_visual_indexes.begin(), deepstack_visual_indexes.end(), i);
+                 if (deepstack_it != deepstack_visual_indexes.end()) {
+                     size_t deepstack_index = static_cast<size_t>(std::distance(deepstack_visual_indexes.begin(), deepstack_it));
+@@ -1428,6 +1430,7 @@
+             }
+ 
+             x = merger->forward(ctx, x);
++            LOG_INFO("[ps5diag] vision: merger done");
+             sd::ggml_graph_cut::mark_graph_cut(x, "llm.vision.final", "x");
+ 
+             if (window_inverse_index != nullptr) {
+@@ -1436,6 +1439,7 @@
+ 
+             std::vector<ggml_tensor*> outputs = {x};
+             outputs.insert(outputs.end(), deepstack_outputs.begin(), deepstack_outputs.end());
++            LOG_INFO("[ps5diag] vision: forward done outputs=%zu", outputs.size());
+             return outputs;
+         }
+ 
+@@ -2375,8 +2379,10 @@
+ 
+             auto pixel_values = process_image_common(runner_ctx, image, vision_params);
+             int head_dim      = static_cast<int>(vision_params.hidden_size / vision_params.num_heads);
++            LOG_INFO("[ps5diag] vision: pixel values ready grid_h=%d grid_w=%d head_dim=%d", grid_h, grid_w, head_dim);
+ 
+             if (vision_params.arch == LLMVisionArch::QWEN3_VL) {
++                LOG_INFO("[ps5diag] vision: pos embeds building");
+                 auto pos_embeds = build_patch_pos_embeds_common(runner,
+                                                                 compute_ctx,
+                                                                 runner_ctx,
+@@ -2385,6 +2391,7 @@
+                                                                 grid_w,
+                                                                 pos_embed_idx_data,
+                                                                 pos_embed_weight_data);
++                LOG_INFO("[ps5diag] vision: pos embeds built");
+                 window_index_vec.resize(static_cast<size_t>((grid_h / vision_params.spatial_merge_size) * (grid_w / vision_params.spatial_merge_size)));
+                 for (int i = 0; i < static_cast<int>(window_index_vec.size()); ++i) {
+                     window_index_vec[static_cast<size_t>(i)] = i;
+@@ -2398,7 +2405,9 @@
+                 int pos_len = static_cast<int>(pe_vec.size() / head_dim / 2);
+                 auto pe     = ggml_new_tensor_4d(compute_ctx, GGML_TYPE_F32, 2, 2, head_dim / 2, pos_len);
+                 runner->set_backend_tensor_data(pe, pe_vec.data());
++                LOG_INFO("[ps5diag] vision: pe ready pos_len=%d, forward start", pos_len);
+                 auto outputs = vision_model->forward_outputs(runner_ctx, pixel_values, pe, nullptr, nullptr, nullptr, pos_embeds);
++                LOG_INFO("[ps5diag] vision: forward_outputs returned %zu", outputs.size());
+                 if (output_tensors != nullptr) {
+                     *output_tensors = outputs;
+                 }
+@@ -3061,7 +3070,9 @@
+             auto get_graph = [&]() -> ggml_cgraph* {
+                 return build_encode_image_outputs_graph(image);
+             };
++            LOG_INFO("[ps5diag] vision: compute start %lldx%lldx%lld", static_cast<long long>(image.shape()[0]), static_cast<long long>(image.shape()[1]), static_cast<long long>(image.shape()[2]));
+             auto combined = take_or_empty(GGMLRunner::compute(get_graph, n_threads, auto_runner_end));
++            LOG_INFO("[ps5diag] vision: compute done empty=%d", combined.empty() ? 1 : 0);
+             if (combined.empty()) {
+                 return {};
+             }
