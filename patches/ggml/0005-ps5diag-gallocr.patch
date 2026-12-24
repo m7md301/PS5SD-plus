@@ -1,0 +1,75 @@
+diff --git a/src/ggml-alloc.c b/src/ggml-alloc.c
+--- a/src/ggml-alloc.c
++++ b/src/ggml-alloc.c
+@@ -746,6 +746,8 @@
+ }
+ 
+ static void ggml_gallocr_alloc_graph_impl(ggml_gallocr_t galloc, struct ggml_cgraph * graph, const int * node_buffer_ids, const int * leaf_buffer_ids) {
++    fprintf(stderr, "[ps5diag] ga: alloc_graph_impl start nodes=%d leafs=%d\n", graph->n_nodes, graph->n_leafs);
++    fflush(stderr);
+     // clear hash tables
+     ggml_hash_set_reset(&galloc->hash_set);
+     memset(galloc->hash_values, 0, sizeof(struct hash_node) * galloc->hash_set.size);
+@@ -756,11 +758,14 @@
+         struct ggml_tensor * leaf = graph->leafs[i];
+         ggml_gallocr_allocate_node(galloc, leaf, get_node_buffer_id(leaf_buffer_ids, i));
+     }
++    fprintf(stderr, "[ps5diag] ga: leafs allocated\n");
++    fflush(stderr);
+ 
+     // count number of children and views
+     // allocate other graph inputs and leafs first to avoid overwriting them
+     for (int i = 0; i < graph->n_nodes; i++) {
+         struct ggml_tensor * node = graph->nodes[i];
++        if (i % 50 == 0) { fprintf(stderr, "[ps5diag] ga: count %d/%d op=%s\n", i, graph->n_nodes, ggml_op_name(node->op)); fflush(stderr); }
+ 
+         // TODO: better way to add external dependencies
+         // GGML_OP_NONE does not appear normally in the graph nodes, but is used by ggml-backend to add dependencies to
+@@ -790,10 +795,14 @@
+         }
+     }
+ 
++    fprintf(stderr, "[ps5diag] ga: count phase done\n");
++    fflush(stderr);
+     // allocate tensors
+     for (int i = 0; i < graph->n_nodes; i++) {
+         struct ggml_tensor * node = graph->nodes[i];
+         int buffer_id = get_node_buffer_id(node_buffer_ids, i);
++        fprintf(stderr, "[ps5diag] ga: alloc node %d/%d op=%s\n", i, graph->n_nodes, ggml_op_name(node->op));
++        fflush(stderr);
+ 
+         // allocate parents (only leafs need to be allocated at this point)
+         for (int j = 0; j < GGML_MAX_SRC; j++) {
+@@ -850,10 +859,14 @@
+             AT_PRINTF("\n");
+         }
+     }
++    fprintf(stderr, "[ps5diag] ga: alloc phase done\n");
++    fflush(stderr);
+ }
+ 
+ static bool ggml_gallocr_reserve_n_impl(
+         ggml_gallocr_t galloc, struct ggml_cgraph * graph, const int * node_buffer_ids, const int * leaf_buffer_ids, bool no_alloc) {
++    fprintf(stderr, "[ps5diag] ga: reserve impl nodes=%d leafs=%d no_alloc=%d\n", graph->n_nodes, graph->n_leafs, no_alloc ? 1 : 0);
++    fflush(stderr);
+     size_t min_hash_size = graph->n_nodes + graph->n_leafs;
+     // add 25% margin to avoid hash collisions
+     min_hash_size += min_hash_size / 4;
+@@ -869,6 +882,8 @@
+         GGML_ASSERT(galloc->hash_values != NULL);
+     }
+ 
++    fprintf(stderr, "[ps5diag] ga: hash set size=%zu\n", galloc->hash_set.size);
++    fflush(stderr);
+     // reset allocators
+     for (int i = 0; i < galloc->n_buffers; i++) {
+         ggml_dyn_tallocr_reset(galloc->buf_tallocs[i]);
+@@ -876,6 +891,8 @@
+ 
+     // allocate in hash table
+     ggml_gallocr_alloc_graph_impl(galloc, graph, node_buffer_ids, leaf_buffer_ids);
++    fprintf(stderr, "[ps5diag] ga: alloc_graph_impl returned\n");
++    fflush(stderr);
+ 
+     // set the node_allocs from the hash table
+     if (galloc->n_nodes < graph->n_nodes) {
