@@ -2,10 +2,10 @@
 """Does an update keep everything? Installs each old release on the console, makes state with it
 through its API, updates to the new build, and checks that the state is still there.
 
-    python3 scripts/update-test.py --releases DIR --new build/app-ps5/title/PPSA99576 [--only 0.9.5,...]
+    python3 scripts/update-test.py --releases DIR --new build/app-ps5/title/PPSA99377 [--only 0.9.5,...]
 
-DIR holds <version>/PPSA99576.zip for every release to test (gh release download v<version> -p
-PPSA99576.zip -D DIR/<version>). Needs the console with ftpsrv, elfldr and klogsrv, and
+DIR holds <version>/PPSA99377.zip for every release to test (gh release download v<version> -p
+PPSA99377.zip -D DIR/<version>). Needs the console with ftpsrv, elfldr and klogsrv, and
 scripts/ps5sd-app.sh (deploy, launch, close). The app's own files in /data/PS5SD (settings, presets,
 model.txt, server-args.txt, env.txt, the API key, the download queue, the gallery's names and tags)
 are saved first, to DIR/saved-state.json, and put back at the end; models and images are not touched. A run
@@ -38,7 +38,7 @@ HOST = os.environ.get("PS5_HOST", "10.0.0.101")
 API = "http://%s:7860" % HOST
 DATA = "/data/PS5SD"
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-TITLE = os.path.join(ROOT, "build", "app-ps5", "title", "PPSA99576")
+TITLE = os.path.join(ROOT, "build", "app-ps5", "title", "PPSA99377")
 # storage.txt (1.9.0): where the models are. A release before 1.9.0 reads them only from /data/PS5SD/models,
 # so the test needs the SDXL file there.
 SAVED = ["model.txt", "server-args.txt", "env.txt", "settings.json", "api-key.txt", "downloads.json",
@@ -285,10 +285,10 @@ def main():
     ap.add_argument("--only", default="")
     ap.add_argument("--restore", action="store_true", help="only put back the files a stopped run saved")
     a = ap.parse_args()
-    new_copy = os.path.join(a.releases, "new-PPSA99576")
+    new_copy = os.path.join(a.releases, "new-PPSA99377")
     shutil.rmtree(new_copy, ignore_errors=True)
     shutil.copytree(a.new, new_copy)
-    versions = sorted((v for v in os.listdir(a.releases) if os.path.exists(os.path.join(a.releases, v, "PPSA99576.zip"))),
+    versions = sorted((v for v in os.listdir(a.releases) if os.path.exists(os.path.join(a.releases, v, "PPSA99377.zip"))),
                       key=lambda v: [int(x) for x in v.split(".")])
     if a.only:
         versions = [v for v in versions if v in a.only.split(",")]
@@ -312,7 +312,7 @@ def main():
             log("== %s" % v)
             try:
                 put_state(saved, model="sdxl-base")
-                install(os.path.join(a.releases, v, "PPSA99576.zip"))
+                install(os.path.join(a.releases, v, "PPSA99377.zip"))
                 start()
                 got = version()
                 if got != v:

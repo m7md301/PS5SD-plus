@@ -123,7 +123,7 @@ Rect contain(const Rect & area, int w, int h) {
 hui::ui::Theme make_theme() {
     hui::ui::Theme t = hui::ui::default_theme();
     t.id             = "ps5sd";
-    t.name           = "PS5SD";
+    t.name           = "PRISM";
     t.family         = "Night tiles";
     t.summary        = "The kit's Pulse dashboard language";
     t.page           = Color::rgb(0x0a0e1a);
@@ -708,7 +708,7 @@ void Dashboard::draw(DrawList & list, const char * version) const {
 }
 
 void Dashboard::draw_header(DrawList & list, const char * version) const {
-    const float w = hui::ui::text(list, fonts_.display, "PS5SD", 96, 112, 58, kInk);
+    const float w = hui::ui::text(list, fonts_.display, "PRISM", 96, 112, 58, kInk);
     char sub[160];
     std::snprintf(sub, sizeof(sub), "v%s  %s  stable-diffusion.cpp on the console's GPU", version, kDot);
     hui::ui::text(list, fonts_.regular, sub, 96 + w + 28, 112, 24, with_a(kInk, kMuted));

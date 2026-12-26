@@ -1,9 +1,9 @@
 # CLAUDE.md: PS5SD
 
-PS5SD runs stable-diffusion.cpp on the PS5 GPU (ggml-vulkan on RADV). It is a title, `PPSA99576`, for
+PS5SD runs stable-diffusion.cpp on the PS5 GPU (ggml-vulkan on RADV). It is a title, `PPSA99377`, for
 ShadowMountPlus: sd-server with a web UI, A1111 and OpenAI compatible APIs, a model downloader, a dashboard on
 the TV and a fan payload. It is listed in the PS5 homebrew catalog
-([darkxex/ps5-homebrew-catalog](https://github.com/darkxex/ps5-homebrew-catalog), `apps/PPSA99576.json`).
+([darkxex/ps5-homebrew-catalog](https://github.com/darkxex/ps5-homebrew-catalog), `apps/PPSA99377.json`).
 
 The test console is FW 13.00 at `10.0.0.101` (etaHEN, ShadowMountPlus, elfldr, ftpsrv, klogsrv).
 
@@ -74,8 +74,8 @@ The toolchain runs on x86-64 Arch Linux only (in Docker, WSL2 or CI).
   `--mock-standby` fake the routes, so the UI works without a console and a delete cannot touch it.
 - **Dashboard without a console.** `scripts/preview-app-ui.sh` renders the TV screens into `build/app-preview/`.
 - **Server on the PC.** `scripts/host-server.sh` builds sd-server natively (CPU or Metal) on `127.0.0.1:7860`.
-- **Update test.** `scripts/update-test.py --releases DIR --new build/app-ps5/title/PPSA99576` installs each old
-  release on the console, makes state with it, updates and checks (DIR: `<version>/PPSA99576.zip` from
+- **Update test.** `scripts/update-test.py --releases DIR --new build/app-ps5/title/PPSA99377` installs each old
+  release on the console, makes state with it, updates and checks (DIR: `<version>/PPSA99377.zip` from
   `gh release download`). It saves the app's files to `DIR/saved-state.json` first and puts them back; a stopped
   run is put back by the next one (`--restore`).
 - **Soak test.** `scripts/soak-test.py --minutes 60`: switches, images, a video, a queue, a cancel, a download,
@@ -113,19 +113,19 @@ Facts that bite (`docs/CONSOLE.md` has the measurements):
    under "Done" in `ROADMAP.md`. Commit as `PS5SD <ver>` and push `main`.
 2. **Build.** Do not wait for CI: build the release commit in Docker (Build, "Docker on this PC") with a clean
    working tree (`git status` empty, since `local-sync.sh` copies the tree as it is), and copy
-   `/work/build/app-ps5/title/PPSA99576` from the volume to `build/app-ps5/title/`. The `build` run of that
+   `/work/build/app-ps5/title/PPSA99377` from the volume to `build/app-ps5/title/`. The `build` run of that
    commit goes on in CI as a check. Without Docker: wait for that run, then `scripts/fetch-artifact.sh <run-id>`.
-3. **Package.** `scripts/package-release.sh` makes `dist/PPSA99576.zip` and `dist/PPSA99576.json` (the
+3. **Package.** `scripts/package-release.sh` makes `dist/PPSA99377.zip` and `dist/PPSA99377.json` (the
    catalog record with the zip's SHA-256 and the icon URL pinned to the tag). Nothing is uploaded.
 4. **Tag and release.**
 
    ```sh
    git tag v<ver> && git push origin v<ver>
-   gh release create v<ver> dist/PPSA99576.zip --title "PS5SD <ver>" --notes-file notes.md
+   gh release create v<ver> dist/PPSA99377.zip --title "PS5SD <ver>" --notes-file notes.md
    ```
 
    The notes: one line on what the release finishes (with the issue links), a section per change, then
-   "Install" (the homebrew store, or unpack `PPSA99576.zip` into `/data/homebrew/` and let ShadowMountPlus
+   "Install" (the homebrew store, or unpack `PPSA99377.zip` into `/data/homebrew/` and let ShadowMountPlus
    scan) and "Next" (`ROADMAP.md` at the tag). Never replace an asset of a published release; a fix is a new
    version.
 5. **Catalog.** The catalog's `ps5-catalog-bot` checks every listed app for a newer release three times a
@@ -134,15 +134,15 @@ Facts that bite (`docs/CONSOLE.md` has the measurements):
    lists:
 
    ```sh
-   gh api repos/darkxex/ps5-homebrew-catalog/contents/apps/PPSA99576.json --jq .content | base64 -d
-   gh pr list --repo darkxex/ps5-homebrew-catalog --search PPSA99576 --state all --limit 5
+   gh api repos/darkxex/ps5-homebrew-catalog/contents/apps/PPSA99377.json --jq .content | base64 -d
+   gh pr list --repo darkxex/ps5-homebrew-catalog --search PPSA99377 --state all --limit 5
    ```
 
    Open a PR yourself only if the version is still old and no bot PR has it. Use the fork
    `Darkatek7/ps5-homebrew-catalog`:
    1. Branch `ps5sd-<ver>` from upstream `main`.
-   2. Copy `dist/PPSA99576.json` to `apps/PPSA99576.json`.
-   3. Run `python -m catalog check` and `python -m catalog verify PPSA99576`.
+   2. Copy `dist/PPSA99377.json` to `apps/PPSA99377.json`.
+   3. Run `python -m catalog check` and `python -m catalog verify PPSA99377`.
    4. Push, then `gh pr create --repo darkxex/ps5-homebrew-catalog --title "PS5SD <ver>"`. The body: one
       paragraph on the changes, the release link, and the line that check and verify pass.
 6. **Close the issues** the release finishes, with a link to the release.

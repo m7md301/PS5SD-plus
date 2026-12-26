@@ -3,7 +3,7 @@
   // answer and its time are kept in this browser), compared with the running version. Without internet
   // nothing shows and nothing is said. A newer one: "PS5SD 1.4.0 is out" with a link, and a dot on the
   // Settings tab.
-  var RELEASE_URL = 'https://api.github.com/repos/Darkatek7/PS5SD/releases/latest';
+  var RELEASE_URL = 'https://api.github.com/repos/m7md301/PRISM/releases/latest';
   var UPDATE_EVERY = 24 * 3600 * 1000;   // a good answer is kept this long
   var UPDATE_RETRY = 3600 * 1000;        // after a failed ask, wait this long
 

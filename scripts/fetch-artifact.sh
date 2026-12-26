@@ -6,11 +6,11 @@
 #   scripts/fetch-artifact.sh            the latest successful build run on main
 #   scripts/fetch-artifact.sh 1234567    that run (the number in the run's URL)
 #
-# PS5SD_REPO overrides the repository (Darkatek7/PS5SD), PS5SD_BRANCH the branch (main).
+# PS5SD_REPO overrides the repository (m7md301/PRISM), PS5SD_BRANCH the branch (main).
 set -euo pipefail
 
 root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
-repo=${PS5SD_REPO:-Darkatek7/PS5SD}
+repo=${PS5SD_REPO:-m7md301/PRISM}
 branch=${PS5SD_BRANCH:-main}
 
 command -v gh > /dev/null 2>&1 || { echo "fetch-artifact: the GitHub CLI (gh) is required: brew install gh" >&2; exit 1; }

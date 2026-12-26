@@ -444,7 +444,7 @@ void klog(const std::string & line) {
 // without a screen (PS5SD_NO_DISPLAY) in a notification too.
 void set_phase(const std::string & phase, const std::string & detail = {}) {
     g_status.set_phase(phase, detail);
-    const std::string line = "PS5SD: " + phase + (detail.empty() ? "" : ": " + detail);
+    const std::string line = "PRISM: " + phase + (detail.empty() ? "" : ": " + detail);
     std::printf("ps5sd: status: %s\n", line.c_str());
     klog(line);
 #ifdef PS5SD_NO_DISPLAY
@@ -526,7 +526,7 @@ void test_stall_once() {
     }
     done = true;
     std::printf("ps5sd: test stall: the main loop sleeps %d s\n", seconds);
-    klog("PS5SD: test stall: the main loop sleeps " + std::to_string(seconds) + " s");
+    klog("PRISM: test stall: the main loop sleeps " + std::to_string(seconds) + " s");
     sceKernelUsleep(static_cast<uint32_t>(seconds) * 1000u * 1000u);
     std::printf("ps5sd: test stall over\n");
 }
@@ -709,7 +709,7 @@ void on_progress(int step, int steps, float seconds, void *) {
     if (steps > 0 && quarter > last_quarter) {
         last_quarter = quarter;
         char line[128];
-        std::snprintf(line, sizeof(line), "PS5SD: step %d/%d, %.2f s/it", step, steps, seconds);
+        std::snprintf(line, sizeof(line), "PRISM: step %d/%d, %.2f s/it", step, steps, seconds);
         klog(line);
         notify(line);
     }
@@ -861,7 +861,7 @@ void generate_once() {
     if (!parse_gen_args(read_lines(kArgs), options, error)) {
         std::printf("ps5sd: %s\n", error.c_str());
         set_phase("Nothing to do", error);
-        notify_outcome(("PS5SD: " + error).c_str());
+        notify_outcome(("PRISM: " + error).c_str());
         return;
     }
     sd_ctx_params_t     ctx_params;
@@ -880,7 +880,7 @@ void generate_once() {
     if (ctx == nullptr) {
         std::printf("ps5sd: the model did not load\n");
         set_phase("The model did not load", "See /data/PS5SD/app.log");
-        notify_outcome("PS5SD: the model did not load, see /data/PS5SD/app.log");
+        notify_outcome("PRISM: the model did not load, see /data/PS5SD/app.log");
         log_memory("after a failed load");
         return;
     }
@@ -906,7 +906,7 @@ void generate_once() {
         const std::string path = output_path();
         char parameters[1024];
         std::snprintf(parameters, sizeof(parameters),
-                      "%s\nSteps: %d, CFG scale: %.1f, Seed: %lld, Size: %dx%d, Sampler: %s, Model: %s, PS5SD %s",
+                      "%s\nSteps: %d, CFG scale: %.1f, Seed: %lld, Size: %dx%d, Sampler: %s, Model: %s, PRISM %s",
                       options.prompt.c_str(), options.steps, options.cfg_scale, (long long) options.seed,
                       options.width, options.height, sd_sample_method_name(options.sample_method), model.c_str(),
                       PS5SD_VERSION);
@@ -918,10 +918,10 @@ void generate_once() {
             g_status.set_result(path);
         }
         set_phase(saved ? "Done" : "The image could not be saved", path);
-        notify_outcome(saved ? "PS5SD: image saved to /data/PS5SD/outputs" : "PS5SD: the image could not be saved");
+        notify_outcome(saved ? "PRISM: image saved to /data/PS5SD/outputs" : "PRISM: the image could not be saved");
     } else {
         set_phase("Generation failed", "See /data/PS5SD/app.log");
-        notify_outcome("PS5SD: generation failed, see /data/PS5SD/app.log");
+        notify_outcome("PRISM: generation failed, see /data/PS5SD/app.log");
     }
     free_sd_image_generation_result(result);
     free_sd_ctx(ctx);
@@ -1210,7 +1210,7 @@ void run_server() {
             set_phase("Moving the models", "No images until they are moved");
         } else if (ok && standby) {
             set_phase("No model loaded", "Web UI on port " + port + ": download or pick one under Models");
-            notify_outcome(("PS5SD: no model loaded; web UI on port " + port + ", tab Models").c_str());
+            notify_outcome(("PRISM: no model loaded; web UI on port " + port + ", tab Models").c_str());
         } else if (ok) {
             {
                 std::lock_guard<std::mutex> lock(g_model_mutex);
@@ -1221,7 +1221,7 @@ void run_server() {
             g_largest_ok = 0;
             log_memory("after loading");
             set_phase("Ready", "API and web UI on port " + port);
-            notify_outcome(("PS5SD: ready, API and web UI on port " + port).c_str());
+            notify_outcome(("PRISM: ready, API and web UI on port " + port).c_str());
         } else {
             if (!plan.id.empty()) {
                 // Why, for the web UI (GET models' load_error) and the log: what
@@ -1262,12 +1262,12 @@ void run_server() {
                 // A switch to a model that does not load (not enough memory, a
                 // broken file): back to the one that worked, so the web UI stays.
                 std::printf("ps5sd: %s did not load, back to %s\n", plan.id.c_str(), good.c_str());
-                notify_outcome(("PS5SD: " + plan.name + " did not load, back to the last model").c_str());
+                notify_outcome(("PRISM: " + plan.name + " did not load, back to the last model").c_str());
                 continue;
             }
             // Nothing that worked to go back to: the web UI stays up anyway.
             std::printf("ps5sd: %s did not load\n", plan.id.c_str());
-            notify_outcome(("PS5SD: " + plan.name + " did not load, see /data/PS5SD/app.log").c_str());
+            notify_outcome(("PRISM: " + plan.name + " did not load, see /data/PS5SD/app.log").c_str());
             force_standby = true;
             continue;
         }
@@ -1292,7 +1292,7 @@ void run_server() {
     }
     // The port could not be bound, or an argument was wrong (the usage is in the log).
     set_phase("The server stopped", "See /data/PS5SD/app.log");
-    notify_outcome("PS5SD: the server stopped, see /data/PS5SD/app.log");
+    notify_outcome("PRISM: the server stopped, see /data/PS5SD/app.log");
 }
 
 // The console's address on the local network, for the dashboard's
@@ -1480,12 +1480,12 @@ void on_move_state(const MoveState & st) {
                     (unsigned long long) st.files_done, (unsigned long long) st.files_total,
                     (unsigned long long) st.skipped, gigabytes_text(st.bytes_done).c_str(), st.error.empty() ? "" : "; ",
                     (st.error + st.warning).c_str());
-        const std::string done = copy      ? "PS5SD: " + what + " are copied to " + st.to
-                                 : restore ? "PS5SD: " + what + " from " + st.from + " are loaded"
-                                           : "PS5SD: " + what + " are on " + st.to + " now";
+        const std::string done = copy      ? "PRISM: " + what + " are copied to " + st.to
+                                 : restore ? "PRISM: " + what + " from " + st.from + " are loaded"
+                                           : "PRISM: " + what + " are on " + st.to + " now";
         notify_outcome((st.state == "done"        ? done
-                        : st.state == "cancelled" ? "PS5SD: the " + job + " of " + what + " was cancelled"
-                                                  : "PS5SD: the " + job + " of " + what + " failed, see the web UI")
+                        : st.state == "cancelled" ? "PRISM: the " + job + " of " + what + " was cancelled"
+                                                  : "PRISM: the " + job + " of " + what + " failed, see the web UI")
                            .c_str());
     }
 }
@@ -3264,7 +3264,7 @@ int main(int, char **) {
         display.swap();
     }
     sceSystemServiceHideSplashScreen();
-    notify("PS5SD: starting");
+    notify("PRISM: starting");
 #else
     std::printf("ps5sd: built without a display (PS5SD_NO_DISPLAY): status in this log, klog and notifications\n");
     // Nothing opens the video output in this build. PS5SD_VIDEOOUT=1 in

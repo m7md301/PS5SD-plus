@@ -3,7 +3,7 @@
   // Markdown renderer: headings, paragraphs, lists, tables, code, links. All
   // text is escaped; a link to another file of the repository goes to GitHub.
   var DOCS = { models: 'MODELS.md', api: 'API.md' };
-  var DOC_REPO = 'https://github.com/Darkatek7/PS5SD/blob/main/';
+  var DOC_REPO = 'https://github.com/m7md301/PRISM/blob/main/';
   var docName = 'models';
   var docText = {};
   var docDrawing = 'models';  // the doc mdRender renders now: its own anchors (#heading) stay in it

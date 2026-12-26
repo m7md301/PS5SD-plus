@@ -1,26 +1,29 @@
-# PS5SD plus
+# PRISM
 
-> **PS5SD plus** — a community fork of [PS5SD](https://github.com/Darkatek7/PS5SD) that adds
-> **Ideogram 4.6 Dev reference-image editing** to the console app.
-> All credit for PS5SD — the app, patch series, server, web UI and docs — belongs to
+> **PRISM** — an image studio for the PS5: stable-diffusion.cpp on the console GPU with a
+> browser UI, an OpenAI/A1111-compatible image API, a model downloader and a TV dashboard.
+>
+> PRISM is the independent continuation of [PS5SD plus](https://github.com/m7md301/PS5SD-plus-legacy)
+> (v1.17), itself a community fork of [PS5SD](https://github.com/Darkatek7/PS5SD).
+> All credit for the original app, patch series, server, web UI and docs belongs to
 > Darkatek7 and the PS5SD contributors. Upstream: <https://github.com/Darkatek7/PS5SD>.
 > Built on [stable-diffusion.cpp](https://github.com/leejet/stable-diffusion.cpp) (leejet),
 > [PS5_Vulkan](https://github.com/mihawk-99/PS5_Vulkan)/PS5_Mesa (RADV) and
 > [ps5-homebrew-ui](https://github.com/Phononenom/ps5-homebrew-ui); other components keep
-> their authors' credit in the upstream README and LICENSE.
+> their authors' credit in the README below and LICENSE.
 >
-> Changes in this fork: Ideogram 4.6 Dev reference-image editing (backport of stable-diffusion.cpp's
-> Ideogram 4.6 support), the PS5SD plus name and star app icon (the ringed planet stays the web UI logo), the Cosmic Deep Space (dark) and Starlight Nebula
-> (light) web themes, a web UI reconnect fix when the phone sleeps, `Enhance` (and `/sdcpp/v1/txt_gen`) on
-> Ideogram 4.6's Qwen3-VL 8B and MOSS-Image's Qwen3.5 9B text encoders (their own `output.weight` heads, and
-> Qwen3.5's `tokenizer.json`), a KV cache for text generation (Qwen3, Qwen3-VL and Qwen3.5: the prompt is computed once, then one token a step), image to text (a Qwen3-VL encoder started with `--llm_vision` reads a picture given as `image` to `/sdcpp/v1/txt_gen`; the vision tower's names, weights and mrope are wired for Ideogram 4.6), the TV showing a text job as Generating with its prompt and tokens, a Caption button in the viewer (the vision model reads a picture; the text can be copied, put into the prompt, or kept in the file's metadata like its name and tags), and `http(s)` URLs accepted wherever the API takes a base64 image. The rest is upstream PS5SD at 1.12.1.
-
+> PRISM 2.0.0 carries the PS5SD plus 1.17 feature set: Ideogram 4.6 Dev reference-image editing,
+> the Cosmic Deep Space (dark) and Starlight Nebula (light) web themes, `Enhance` (and
+> `/sdcpp/v1/txt_gen`) on the Qwen3-VL 8B and Qwen3.5 9B text encoders (their own `output.weight`
+> heads, and Qwen3.5's `tokenizer.json`), a KV cache for text generation, image to text
+> (`Caption` in the viewer), a web UI reconnect fix, and `http(s)` URLs accepted wherever the API
+> takes a base64 image. New, independent title ID: `PPSA99377` (PS5SD uses `PPSA99576`).
 # PS5SD
 
 stable-diffusion.cpp on the PS5 GPU — a native title running ggml-vulkan on RADV, with an
 OpenAI/A1111-compatible image API, a browser UI and a TV dashboard.
 
-> **Status: 1.17.0.** The title runs the server, the web UI, the model downloader and the TV dashboard
+> **Status: 2.0.0 (PRISM).** The title runs the server, the web UI, the model downloader and the TV dashboard
 > on the console. 0.2.0 added LoRAs; 0.3.0 several images per run, your own size buttons, a done sound
 > and a switch that keeps images and prompts off the TV; 0.3.1 an API key (for access from outside your
 > network) and a Presets tab; 0.4.0 the hires fix and an Upscale button. 0.5.0 adds image to image and
@@ -33,8 +36,8 @@ OpenAI/A1111-compatible image API, a browser UI and a TV dashboard.
 > [docs/API.md](docs/API.md). Closing from the home screen during a download used to end in a crash
 > report about 1 time in 5; that has not happened in 8 Closes since the download fix. The measurements are in [docs/CONSOLE.md](docs/CONSOLE.md).
 >
-> Install: unpack the release's `PPSA99576.zip` into `/data/homebrew/` on the console (the zip holds
-> the `PPSA99576` folder) and let ShadowMountPlus scan, or install it from the homebrew store.
+> Install: unpack the release's `PPSA99377.zip` into `/data/homebrew/` on the console (the zip holds
+> the `PPSA99377` folder) and let ShadowMountPlus scan, or install it from the homebrew store.
 >
 > What comes after 1.0: [ROADMAP.md](ROADMAP.md).
 

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>PS5SD plus</title>
+<title>PRISM</title>
 <link rel="icon" href="/ps5sd/v1/app/icon.png">
 <link rel="apple-touch-icon" href="/ps5sd/v1/app/icon.png">
 <link rel="manifest" href="/ps5sd/v1/app/manifest.webmanifest">
@@ -56,7 +56,7 @@
     GET, POST /ps5sd/v1/app/gallery/labels                             (a file's name, tags and star; "favourites": true says the app keeps stars)
     GET, POST, DELETE /ps5sd/v1/app/prompts, DELETE .../prompts/<id>   (the prompt history under the prompt; a 404 hides it)
     GET  /ps5sd/v1/app/icon.png, .../app/manifest.webmanifest          (the tab's icon; the "install as app" manifest)
-    GET  https://api.github.com/repos/Darkatek7/PS5SD/releases/latest  (Settings, About: is a newer release out; once a day, from the browser)
+    GET  https://api.github.com/repos/m7md301/PRISM/releases/latest  (Settings, About: is a newer release out; once a day, from the browser)
   SPDX-License-Identifier: MIT
 -->
 <script>
@@ -83,7 +83,7 @@
 <header class="top">
   <div class="brandbox">
     <span class="logo"></span>
-    <span class="brand">PS5SD plus</span>
+    <span class="brand">PRISM</span>
     <span class="ver" id="ver"></span>
   </div>
   <button type="button" class="model" id="model" title="Change the model">connecting&hellip;</button>
@@ -561,7 +561,7 @@
       </div>
       <section class="panel" id="pnl-nodl" style="display:none">
         <div class="ph"><h2>Downloads are off</h2></div>
-        <p class="hint">This version of the PS5SD app cannot download models. Copy model files into /data/PS5SD/models on the console, then press Refresh.</p>
+        <p class="hint">This version of the PRISM app cannot download models. Copy model files into /data/PS5SD/models on the console, then press Refresh.</p>
       </section>
       <div id="gv-civ" style="display:none">
         <section class="panel" id="pnl-civ">
@@ -709,7 +709,7 @@
     </section>
     <section class="panel" id="pnl-about">
       <div class="ph"><h2>About</h2></div>
-      <div class="arow"><span>PS5SD plus</span><span id="about-ver">&hellip;</span></div>
+      <div class="arow"><span>PRISM</span><span id="about-ver">&hellip;</span></div>
       <div class="arow"><span>stable-diffusion.cpp</span><span id="about-sd">&hellip;</span></div>
       <div class="arow" id="about-upd-row" style="display:none"><span>Update</span><span><a id="about-upd" href="#" target="_blank" rel="noopener"></a></span></div>
       <div class="docbar" style="margin-top:0.9rem">
@@ -727,7 +727,7 @@
       <button type="button" id="doc-models">Getting models</button>
       <button type="button" id="doc-api">HTTP API</button>
     </div>
-    <a href="https://github.com/Darkatek7/PS5SD#readme" target="_blank" rel="noopener">PS5SD on GitHub</a>
+    <a href="https://github.com/m7md301/PRISM#readme" target="_blank" rel="noopener">PRISM on GitHub</a>
   </div>
   <div class="doc" id="doc-notes" style="display:none">
     <h1>Using this page</h1>
@@ -759,7 +759,7 @@
     <h2 id="help-extend">Extend a picture</h2>
     <p>Start from an image (or press Edit on one of the gallery), then <b>Extend</b>: pick 128 to 512 px for each side that should grow and press Extend. The page puts the picture on a larger canvas, fills the new part with the colours of the edge and masks it, a little way into the picture too, so the join blends. Say in the prompt what should be there and press Generate. The strength goes to 1, and the picture keeps its own pixels (<b>Only the masked area</b>); the part that is made reaches as far into the picture as the new part is wide, so the model sees what it continues. <b>Undo the last</b> takes the last extension back. A picture can grow to 4096 px on a side.</p>
     <h2 id="help-nokeep">Images that are not kept</h2>
-    <p>With <b>Don't keep on the console</b> a run's images and videos do not go into the gallery. Download what you want to keep on this device; the console deletes them when PS5SD starts again. <b>Keep on the console</b> under the image puts one into the gallery after all.</p>
+    <p>With <b>Don't keep on the console</b> a run's images and videos do not go into the gallery. Download what you want to keep on this device; the console deletes them when PRISM starts again. <b>Keep on the console</b> under the image puts one into the gallery after all.</p>
     <h2 id="help-nometa">The settings in the file</h2>
     <p>A PNG carries what made it, the prompt and the settings, the way AUTOMATIC1111 writes them, so other tools and sites (Civitai) can read them. With <b>Leave the settings out of the file</b> the PNG carries nothing: a copy of it tells nobody the prompt. The console keeps them next to the image, so the gallery's Info and Use all still work there. The switch is kept on the console. An API client sends <code>"embed_image_metadata": false</code>.</p>
     <h2 id="help-gallery">Gallery</h2>
@@ -807,9 +807,9 @@
     <p>The PS5 turns its fan faster as the chip nears a target temperature, 91 °C on the console we measured. In long runs with FLUX.2 Klein 9B the fan ran at about 30% and the chip at 85 °C on average, with short peaks up to 91 °C. The modes lower that target, and the console's own fan control still sets the speed. The chart shows the last 2 minutes: the chip's temperature with the mode's highest temperature as a line, and the fan below it. The chip's reading swings with each step while the fan follows slowly, so short peaks over the line are normal. Point at the chart to read one second.</p>
     <p><b>Quiet</b> leaves the console's target as it is. <b>Balanced</b> is 3 °C under it, <b>Cool</b> 6 °C under it, <b>Manual</b> the target you set, from 70 °C up to the console's own. The lower the target, the louder the fan.</p>
     <p>The chart shows the mode: the fan flat at its minimum, then straight up at the mode's highest temperature, where the console turns it as fast as it needs to. The dashed line is the console's own. The grey dots are the chip's temperature and the fan of the last 2 minutes, the blue one is now. Under the chart: how fast the fan turned and how hot the chip got in that mode on our console, with FLUX.2 Klein 9B making one image after another.</p>
-    <p>The target goes down one degree every 20 seconds, because a big step at once drives the fan to almost full speed. It needs an ELF loader on port 9021, like the readings: PS5SD starts a small payload, ps5sd-fan. When PS5SD closes, or the mode is Quiet, the payload puts the console's own target back within 15 seconds and ends. A target under 70 °C, which another payload can leave behind (the fan then runs loud all the time), counts as 91 °C: the modes work from there, and Quiet puts 91 °C back.</p>
+    <p>The target goes down one degree every 20 seconds, because a big step at once drives the fan to almost full speed. It needs an ELF loader on port 9021, like the readings: PRISM starts a small payload, ps5sd-fan. When PS5SD closes, or the mode is Quiet, the payload puts the console's own target back within 15 seconds and ends. A target under 70 °C, which another payload can leave behind (the fan then runs loud all the time), counts as 91 °C: the modes work from there, and Quiet puts 91 °C back.</p>
     <h2 id="help-console">The console's readings</h2>
-    <p>A PS5 app may not read the temperature, the power or the fan. A payload may: PS5SD brings Marice's ps5-exporter and starts it through the ELF loader (port 9021) when it does not run yet. It keeps running after PS5SD closes, until the console restarts. Without an ELF loader these three stay empty.</p>
+    <p>A PS5 app may not read the temperature, the power or the fan. A payload may: PRISM brings Marice's ps5-exporter and starts it through the ELF loader (port 9021) when it does not run yet. It keeps running after PS5SD closes, until the console restarts. Without an ELF loader these three stay empty.</p>
     <p>The temperature is the hottest of the chip's sensors; the power is the whole chip's (CPU, GPU and memory). The fan shows how hard it is driven, from 0 to 100%; its speed cannot be read. CPU is what PS5SD itself uses of the console's CPUs. GPU busy is the share of the time an image or video is made: the GPU has no reading of its own.</p>
   </div>
   <div class="doc" id="doc"></div>
@@ -1005,7 +1005,7 @@
 </div>
 <div class="dlg" id="login" style="display:none" role="dialog" aria-modal="true" aria-labelledby="login-title">
   <div class="dlg-box">
-    <div class="dlg-title" id="login-title">This PS5SD needs its API key</div>
+    <div class="dlg-title" id="login-title">This PRISM needs its API key</div>
     <p class="dlg-body">The key is on the TV, under the address. Spaces and dashes do not matter.</p>
     <input id="login-key" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="API key">
     <p class="mmeta bad" id="login-err"></p>

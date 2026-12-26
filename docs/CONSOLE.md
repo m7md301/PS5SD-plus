@@ -18,7 +18,7 @@ the figures come from `/data/PS5SD/app.log` and the kernel log (klogsrv), not fr
 
 - `scripts/ps5sd-app.sh deploy` uploads the title folder but does not register it. ShadowMountPlus has to
   rescan (`POST http://<console>:10101/api/v1/scan`, body `{"reset_attempts":true}`); after that
-  `/user/app/PPSA99576` and `/user/appmeta/PPSA99576` exist and the launch payload can start it.
+  `/user/app/PPSA99377` and `/user/appmeta/PPSA99377` exist and the launch payload can start it.
 - `launch.elf` started the title: `EXEC /app0/eboot.bin [user] ... category=native_game`, then the payload
   exited with 0. The eboot's container magic is `4F 15 3D 1D` (the PS4 one; `libc.prx` has the PS5 one,
   `54 14 F5 EE`), and the system loads it anyway.
@@ -931,7 +931,7 @@ Turbo and SDXL Base, all through `curl` from the PC.
   switch was not held up by it: Z-Image Turbo to SDXL Base in 10 s, back in 4 s (Z-Image loads its weights
   on its first run). A new stream opened at once after the switch.
 - After a wake from rest mode over the network (Remote Play), the launch payload failed with
-  `launchApp(PPSA99576)` 0x8094000a until a user was signed in on the console. A few minutes after such a
+  `launchApp(PPSA99377)` 0x8094000a until a user was signed in on the console. A few minutes after such a
   wake without input, the console went back into rest mode.
 
 ## A model switch without stopping the server (2026-10-28)

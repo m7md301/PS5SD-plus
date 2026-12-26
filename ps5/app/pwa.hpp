@@ -43,8 +43,8 @@ inline std::string manifest_json(const std::string & sizes) {
     if (!sizes.empty()) {
         icon["sizes"] = sizes;
     }
-    const nlohmann::json out = { { "name", "PS5SD plus" },
-                                 { "short_name", "PS5SD plus" },
+    const nlohmann::json out = { { "name", "PRISM" },
+                                 { "short_name", "PRISM" },
                                  { "start_url", "/" },
                                  { "display", "standalone" },
                                  { "background_color", kManifestBackground },

@@ -17,7 +17,7 @@ compiles out; code that checks `__FreeBSD__` takes BSD paths that may not exist 
 which is what the patches below are about.
 
 The app is a **title**, not a payload: an fSELF `eboot.bin` on PS5_Vulkan's start code
-(`app_crt.cpp`) and clean-room `libc.prx`, registered through ShadowMountPlus as PPSA99576. A
+(`app_crt.cpp`) and clean-room `libc.prx`, registered through ShadowMountPlus as PPSA99377. A
 title gets the console's direct memory (12 GiB, PS5LM measured an 11.44 GiB unified device heap
 with `radv_enable_unified_heap_on_apu`) and the GPU; a payload gets neither. In exchange:
 
@@ -428,15 +428,13 @@ instead of trapping, so `main.cpp` reports an out-of-memory load or generation a
   `smoke_downloader.cpp`, the downloader against the real Hugging Face and Civitai from the PC
   (needs the network and a host mbedTLS; not run by ctest).
 
-PS5SD plus: the app icon (`ps5/app/sce_sys/icon0.png`) is the fork's star artwork (a 1078x1081 JPEG),
-centre-cropped to a square, scaled to 512x512 and saved as RGB PNG; the ringed planet is the web UI
-logo. (Upstream PS5SD drew its own star with FLUX.3 Image Klein Q4_K on the console, seed 5050, and cut
-64 px from each edge inside FLUX's rounded tile.) The home screen does not draw icon0.png: it draws
-`sce_sys/icon0.dds`, the same picture as a 512x512 BC7 texture with one mip and a DX10 header. That file
-is committed; after a new icon0.png, make it again with `texconv -f BC7_UNORM -m 1 -y -o ps5/app/sce_sys
-ps5/app/sce_sys/icon0.png` on Windows (or encode BC7 with bc7enc and reuse the old DX10 header).
-build-app.sh stops if it is older than the PNG. Without it the tile showed no icon at all. The home screen reads both from
-`/user/appmeta/PPSA99576`, which `scripts/ps5sd-app.sh deploy` (or `appmeta`) keeps in step.
+PRISM: the app icon (`ps5/app/sce_sys/icon0.png`) is the PRISM ringed-planet artwork (the
+project logo), centre-cropped to a square, scaled to 512x512 and saved as RGB PNG; the same artwork is
+the web UI logo. The home screen does not draw icon0.png: it draws `sce_sys/icon0.dds`, the same
+picture as a 512x512 BC7 texture with one mip and a DX10 header. That file is committed; after a new
+icon0.png, encode BC7 again (bc7enc or texconv) and reuse the DX10 header. build-app.sh stops if it
+is older than the PNG. The home screen reads both from `/user/appmeta/PPSA99377`, which
+`scripts/ps5sd-app.sh deploy` (or `appmeta`) keeps in step.
 
 The home screen background (`sce_sys/source/background.png`) was made on the console too, for 1.0: FLUX.2
 Klein 4B (preset `flux2-klein-4b`, 4 steps, CFG 1, euler), 1920x1088, seed 3, with the prompt "abstract
